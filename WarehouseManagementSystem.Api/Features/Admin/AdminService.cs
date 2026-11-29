@@ -6,7 +6,7 @@ using WareHouseManagementSystem.Database.Shared.Model;
 
 namespace WarehouseManagementSystem.Api.Features.Admin;
 
-public sealed class AdminService(
+public class AdminService(
     AppDbContext db,
     IMemoryCache cache,
     ILogger<AdminService> logger) : IAdminService
@@ -70,12 +70,25 @@ public sealed class AdminService(
     {
         try
         {
-            if (string.IsNullOrWhiteSpace(request.Username) ||
-                string.IsNullOrWhiteSpace(request.Email) ||
-                string.IsNullOrWhiteSpace(request.Password) ||
-                string.IsNullOrWhiteSpace(request.FullName))
+            if (string.IsNullOrWhiteSpace(request.Username)) 
+        
             {
-                return Result<UserListItemResponse>.ValidationError("Username, email, password, and full name are required.");
+                return Result<UserListItemResponse>.ValidationError("Username are required.");
+            }
+
+            if (string.IsNullOrWhiteSpace(request.Email))
+            {
+                return Result<UserListItemResponse>.ValidationError("email are required.");
+            }
+
+            if (string.IsNullOrWhiteSpace(request.Password))
+            {
+                return Result<UserListItemResponse>.ValidationError("password  are required.");
+            }
+
+            if (string.IsNullOrWhiteSpace(request.FullName))
+            {
+                return Result<UserListItemResponse>.ValidationError("full name are required.");
             }
 
             var username = request.Username.Trim();
@@ -146,7 +159,7 @@ public sealed class AdminService(
         }
     }
 
-    public async Task<Result<bool>> UpdateUserStatusAsync(
+    public async Task<Result<bool>> UpdateUserIsActiveStatusAsync(
         int userId,
         UpdateUserStatusRequest request,
         CancellationToken cancellationToken = default)

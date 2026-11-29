@@ -10,7 +10,7 @@ using WareHouseManagementSystem.Database.Shared.Model;
 
 namespace WarehouseManagementSystem.Api.Features.Auth;
 
-public sealed class AuthService(
+public class AuthService(
     AppDbContext db,
     IOptions<JwtOptions> jwtOptions,
     ILogger<AuthService> logger) : IAuthService
@@ -23,22 +23,43 @@ public sealed class AuthService(
     {
         try
         {
-            if (string.IsNullOrWhiteSpace(request.Username) || string.IsNullOrWhiteSpace(request.Password))
+            if (string.IsNullOrWhiteSpace(request.Username))
             {
-                logger.LogWarning("[WarehouseManagementSystem.Api] LoginAsync => Missing username or password");
-                return Result<LoginResponse>.ValidationError("Username and password are required.");
+                logger.LogWarning("[WarehouseManagementSystem.Api] LoginAsync => Missing username");
+                return Result<LoginResponse>.ValidationError("Username are required.");
+            }
+
+            if (string.IsNullOrWhiteSpace(request.Password))
+            {
+                logger.LogWarning("[WarehouseManagementSystem.Api] LoginAsync => Missing password");
+                return Result<LoginResponse>.ValidationError("Password are required.");
             }
 
             var user = await db.TblUsers
                 .AsNoTracking()
                 .FirstOrDefaultAsync(u => u.Username == request.Username.Trim(), cancellationToken);
 
-            if (user is null || !user.IsActive || !BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash))
+            if (user is null)
             {
                 logger.LogWarning("[WarehouseManagementSystem.Api] LoginAsync => Invalid login attempt for {Username}", request.Username);
-                return Result<LoginResponse>.Unauthorized("Invalid username or password.");
+                return Result<LoginResponse>.Unauthorized("Invalid username.");
             }
-
+            if (!user.IsActive)
+            {
+                logger.LogWarning("[WarehouseManagementSystem.Api] LoginAsync => Invalid login attempt for {Password}", request.Password);
+                return Result<LoginResponse>.Unauthorized("Invalid  password.");
+            }
+            if (!BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash))
+            {
+                logger.LogWarning("[WarehouseManagementSystem.Api] LoginAsync => Invalid login attempt for {Password} and {PasswordHash}", request.Password, user.PasswordHash);
+                return Result<LoginResponse>.Unauthorized("Cannot hash the password successfully");
+            }
+/*
+            if (user is not null)
+            {
+                return Result<LoginResponse>.Success("user enter login successfully");
+            }*/
+        
             return await IssueTokensForUserAsync(user, cancellationToken);
         }
         catch (Exception ex)

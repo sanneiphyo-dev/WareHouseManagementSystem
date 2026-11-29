@@ -9,7 +9,7 @@ namespace WarehouseManagementSystem.Api.Features.Admin;
 [Authorize]
 [Route("api/[controller]")]
 [ApiController]
-public sealed class AdminController(IAdminService adminService) : ControllerBase
+public class AdminController(IAdminService adminService) : ControllerBase
 {
     [HasPermission("user:view")]
     [HttpGet("users")]
@@ -40,7 +40,7 @@ public sealed class AdminController(IAdminService adminService) : ControllerBase
         [FromBody] UpdateUserStatusRequest request,
         CancellationToken cancellationToken)
     {
-        var result = await adminService.UpdateUserStatusAsync(id, request, cancellationToken);
+        var result = await adminService.UpdateUserIsActiveStatusAsync(id, request, cancellationToken);
         return this.ToActionResult(result);
     }
 

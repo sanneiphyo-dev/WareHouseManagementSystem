@@ -1,6 +1,6 @@
 namespace WarehouseManagementSystem.Api.Features.Auth;
 
-public sealed class JwtOptions
+public class JwtOptions
 {
     public const string SectionName = "JwtSettings";
 

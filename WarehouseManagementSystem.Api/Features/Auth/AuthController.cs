@@ -8,7 +8,7 @@ namespace WarehouseManagementSystem.Api.Features.Auth;
 
 [Route("api/[controller]")]
 [ApiController]
-public sealed class AuthController(IAuthService authService) : ControllerBase
+public class AuthController(IAuthService authService) : ControllerBase
 {
     [AllowAnonymous]
     [HttpPost("login")]

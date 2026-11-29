@@ -7,19 +7,25 @@ using WareHouseManagementSystem.Database.Shared;
 
 namespace WarehouseManagementSystem.Api.Features.Auth;
 
+[AttributeUsage(AttributeTargets.Class)]
+public  class PermissionModuleAttribute(string module) : Attribute
+{
+    public string Module { get; } = module;
+}
+
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = true)]
-public sealed class HasPermissionAttribute(string permission) : AuthorizeAttribute(policy: $"{PolicyPrefix}{permission}")
+public  class HasPermissionAttribute(string permission) : AuthorizeAttribute(policy: $"{PolicyPrefix}{permission}")
 {
     public const string PolicyPrefix = "PERMISSION:";
     public string Permission { get; } = permission;
 }
 
-public sealed class PermissionRequirement(string permission) : IAuthorizationRequirement
+public  class PermissionRequirement(string permission) : IAuthorizationRequirement
 {
     public string Permission { get; } = permission;
 }
 
-public sealed class PermissionPolicyProvider(IOptions<AuthorizationOptions> options)
+public  class PermissionPolicyProvider(IOptions<AuthorizationOptions> options)
     : DefaultAuthorizationPolicyProvider(options)
 {
     public override async Task<AuthorizationPolicy?> GetPolicyAsync(string policyName)
@@ -37,7 +43,7 @@ public sealed class PermissionPolicyProvider(IOptions<AuthorizationOptions> opti
     }
 }
 
-public sealed class PermissionAuthorizationHandler(
+public  class PermissionAuthorizationHandler(
     IServiceScopeFactory scopeFactory,
     IMemoryCache cache) : AuthorizationHandler<PermissionRequirement>
 {
@@ -49,6 +55,12 @@ public sealed class PermissionAuthorizationHandler(
     {
         var userIdClaim = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (!int.TryParse(userIdClaim, out var userId))
+        {
+            return;
+        }
+
+        var requiredPermission = ResolveRequiredPermission(context, requirement.Permission);
+        if (string.IsNullOrWhiteSpace(requiredPermission))
         {
             return;
         }
@@ -88,9 +100,28 @@ public sealed class PermissionAuthorizationHandler(
             return new HashSet<string>(codes, StringComparer.OrdinalIgnoreCase);
         });
 
-        if (permissions is not null && permissions.Contains(requirement.Permission))
+        if (permissions is not null && permissions.Contains(requiredPermission))
         {
             context.Succeed(requirement);
         }
+    }
+
+    private static string? ResolveRequiredPermission(AuthorizationHandlerContext context, string permission)
+    {
+        if (permission.Contains(':'))
+        {
+            return permission;
+        }
+
+        if (context.Resource is HttpContext httpContext)
+        {
+            var moduleAttribute = httpContext.GetEndpoint()?.Metadata.GetMetadata<PermissionModuleAttribute>();
+            if (moduleAttribute is not null && !string.IsNullOrWhiteSpace(moduleAttribute.Module))
+            {
+                return $"{moduleAttribute.Module}:{permission}";
+            }
+        }
+
+        return permission;
     }
 }
