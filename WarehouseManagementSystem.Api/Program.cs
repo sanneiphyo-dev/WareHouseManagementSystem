@@ -6,6 +6,7 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using WarehouseManagementSystem.Api.Features.Admin;
 using WarehouseManagementSystem.Api.Features.Auth;
+using WarehouseManagementSystem.Api.Features.Inbound;
 using WarehouseManagementSystem.Api.Features.MasterData;
 using WarehouseManagementSystem.Api.Features.Warehouse;
 using WareHouseManagementSystem.Database.Shared;
@@ -68,6 +69,7 @@ builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IAdminService, AdminService>();
 builder.Services.AddScoped<IWarehouseService, WarehouseService>();
 builder.Services.AddScoped<IMasterDataService, MasterDataService>();
+builder.Services.AddScoped<IInboundService, InboundService>();
 
 var app = builder.Build();
 
