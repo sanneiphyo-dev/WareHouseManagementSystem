@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path="Readme.md" />
+  </Folder>
+  <Project Path="WarehosueManagemenySystem.App/WarehosueManagemenySystem.App.csproj" />
+  <Project Path="WarehouseManagementSystem.Api/WarehouseManagementSystem.Api.csproj" />
+  <Project Path="WareHouseManagementSystem.Database/WareHouseManagementSystem.Database.csproj" />
+</Solution>
