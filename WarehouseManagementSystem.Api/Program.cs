@@ -7,6 +7,7 @@ using Microsoft.OpenApi;
 using WarehouseManagementSystem.Api.Features.Admin;
 using WarehouseManagementSystem.Api.Features.Auth;
 using WarehouseManagementSystem.Api.Features.Inbound;
+using WarehouseManagementSystem.Api.Features.Inventory;
 using WarehouseManagementSystem.Api.Features.MasterData;
 using WarehouseManagementSystem.Api.Features.Warehouse;
 using WareHouseManagementSystem.Database.Shared;
@@ -70,6 +71,7 @@ builder.Services.AddScoped<IAdminService, AdminService>();
 builder.Services.AddScoped<IWarehouseService, WarehouseService>();
 builder.Services.AddScoped<IMasterDataService, MasterDataService>();
 builder.Services.AddScoped<IInboundService, InboundService>();
+builder.Services.AddScoped<IInventoryService, InventoryService>();
 
 var app = builder.Build();
 
