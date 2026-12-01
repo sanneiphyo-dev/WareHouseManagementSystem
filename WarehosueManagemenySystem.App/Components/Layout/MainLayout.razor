@@ -1,23 +1,226 @@
 ﻿@inherits LayoutComponentBase
+@implements IDisposable
+@using WarehouseManagementSystem.Api.Features.Warehouse
+@using WarehosueManagemenySystem.App.Services
+@inject AuthSessionService AuthSession
+@inject AuthApiClient AuthApi
+@inject WmsApiClient WmsApi
+@inject SidebarStateService SidebarState
+@inject NavigationManager Navigation
 
-<div class="page">
-    <div class="sidebar">
-        <NavMenu />
+@if (!_checkedAuth)
+{
+    <div class="min-vh-100 d-flex align-items-center justify-content-center">
+        <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">Loading...</span>
+        </div>
+    </div>
+}
+else if (!AuthSession.IsAuthenticated)
+{
+    <div class="min-vh-100 d-flex align-items-center justify-content-center">
+        <span class="text-muted small">Redirecting to login...</span>
+    </div>
+}
+else
+{
+    <div class="wms-shell @(SidebarState.IsCollapsed ? "is-collapsed" : "")"
+         tabindex="-1"
+         @onkeydown="HandleKeyDownAsync">
+
+        @if (SidebarState.IsMobileOpen)
+        {
+            <div class="wms-mobile-backdrop" @onclick="SidebarState.CloseMobileAsync" aria-hidden="true"></div>
+        }
+
+        <aside class="wms-sidebar @(SidebarState.IsMobileOpen ? "mobile-open" : "")"
+               aria-label="Sidebar">
+            <NavMenu Warehouses="_warehouses"
+                     OnSignOut="HandleLogoutAsync"
+                     OnOpenProfile="HandleOpenProfile" />
+        </aside>
+
+        <div class="wms-main-wrap">
+            <!-- Detached Floating Navbar (gbank layout-navbar navbar-detached pattern) -->
+            <header class="wms-topbar-detached">
+                <div class="d-flex align-items-center gap-2">
+                    <button type="button"
+                            class="wms-hamburger-btn d-lg-none"
+                            aria-label="Toggle navigation menu"
+                            aria-expanded="@SidebarState.IsMobileOpen"
+                            @onclick="SidebarState.ToggleMobileAsync">
+                        <svg viewBox="0 0 16 16" fill="currentColor" style="width:18px;height:18px;">
+                            <path fill-rule="evenodd" d="M2.5 12a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5m0-4a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5m0-4a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5" />
+                        </svg>
+                    </button>
+                    <span class="small fw-semibold">@CurrentWarehouseText</span>
+                </div>
+
+                <!-- Right Header: Theme Toggle + gbank-style User Avatar Dropdown -->
+                <div class="d-flex align-items-center gap-2 position-relative">
+                    <button type="button"
+                            class="btn btn-sm btn-outline-secondary"
+                            aria-label="Toggle color theme"
+                            @onclick="SidebarState.ToggleThemeAsync">
+                        @(SidebarState.IsDarkMode ? "☀ Light" : "🌙 Dark")
+                    </button>
+
+                    <button type="button"
+                            class="wms-header-avatar-btn"
+                            aria-expanded="@(SidebarState.ActivePopover == "header-user")"
+                            aria-label="Account menu"
+                            @onclick='() => SidebarState.TogglePopover("header-user")'>
+                        <span class="wms-header-avatar">@GetInitials()</span>
+                        <span class="wms-header-status-dot"></span>
+                    </button>
+
+                    @if (SidebarState.ActivePopover == "header-user")
+                    {
+                        <div class="wms-header-dropdown" role="menu">
+                            <div class="d-flex align-items-center gap-2 px-2 py-2 border-bottom">
+                                <span class="wms-header-avatar">@GetInitials()</span>
+                                <div class="min-w-0">
+                                    <div class="fw-semibold small text-truncate">@(AuthSession.User?.FullName ?? "User")</div>
+                                    <div class="text-muted" style="font-size:0.72rem;">@(AuthSession.User?.Roles.FirstOrDefault() ?? "Member")</div>
+                                    <div class="text-muted" style="font-size:0.72rem;">@CurrentWarehouseText</div>
+                                </div>
+                            </div>
+                            <button type="button" class="wms-header-dd-item" role="menuitem" @onclick="HandleOpenProfile">
+                                My Profile
+                            </button>
+                            <div class="px-2 pt-2 pb-1">
+                                <button type="button" class="btn btn-sm btn-danger w-100" @onclick="HandleLogoutAsync">
+                                    Logout
+                                </button>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </header>
+
+            <main class="wms-content" @onclick="SidebarState.CloseAllPopovers">
+                @Body
+            </main>
+        </div>
     </div>
 
-    <main>
-        <div class="top-row px-4">
-            <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
-        </div>
+    <div id="blazor-error-ui" data-nosnippet>
+        An unhandled error has occurred.
+        <a href="." class="reload">Reload</a>
+        <span class="dismiss">🗙</span>
+    </div>
+}
 
-        <article class="content px-4">
-            @Body
-        </article>
-    </main>
-</div>
+@code {
+    private bool _checkedAuth;
+    private IReadOnlyList<WarehouseResponse> _warehouses = [];
 
-<div id="blazor-error-ui" data-nosnippet>
-    An unhandled error has occurred.
-    <a href="." class="reload">Reload</a>
-    <span class="dismiss">🗙</span>
-</div>
+    private string CurrentWarehouseText
+    {
+        get
+        {
+            if (SidebarState.SelectedWarehouseId is null)
+            {
+                return "All Warehouses";
+            }
+
+            var wh = _warehouses.FirstOrDefault(w => w.Id == SidebarState.SelectedWarehouseId.Value);
+            return wh is not null ? $"{wh.Code} - {wh.Name}" : $"Warehouse #{SidebarState.SelectedWarehouseId}";
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        AuthSession.OnChange += HandleStateChanged;
+        SidebarState.OnChange += HandleStateChanged;
+        Navigation.LocationChanged += HandleLocationChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        await SidebarState.InitializeAsync();
+        var isAuthed = await AuthSession.TryRestoreAsync();
+        _checkedAuth = true;
+
+        if (!isAuthed)
+        {
+            Navigation.NavigateTo("/login", replace: true);
+            return;
+        }
+
+        if (AuthSession.HasPermission("warehouse:view"))
+        {
+            var whResult = await WmsApi.GetWarehousesAsync();
+            if (whResult.IsSuccess && whResult.Data is not null)
+            {
+                _warehouses = whResult.Data;
+            }
+        }
+
+        StateHasChanged();
+    }
+
+    private void HandleStateChanged()
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void HandleLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        _ = InvokeAsync(async () =>
+        {
+            SidebarState.CloseAllPopovers();
+            await SidebarState.CloseMobileAsync();
+        });
+    }
+
+    private async Task HandleKeyDownAsync(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+        {
+            SidebarState.CloseAllPopovers();
+            await SidebarState.CloseMobileAsync();
+        }
+    }
+
+    private void HandleOpenProfile()
+    {
+        SidebarState.CloseAllPopovers();
+        Navigation.NavigateTo("/");
+    }
+
+    private async Task HandleLogoutAsync()
+    {
+        SidebarState.CloseAllPopovers();
+        await SidebarState.CloseMobileAsync();
+        await AuthApi.LogoutAsync(AuthSession.AccessToken, AuthSession.RefreshToken);
+        await AuthSession.ClearSessionAsync();
+        Navigation.NavigateTo("/login", replace: true);
+    }
+
+    private string GetInitials()
+    {
+        var name = AuthSession.User?.FullName;
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return "U";
+        }
+
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length >= 2
+            ? $"{char.ToUpperInvariant(parts[0][0])}{char.ToUpperInvariant(parts[1][0])}"
+            : char.ToUpperInvariant(parts[0][0]).ToString();
+    }
+
+    public void Dispose()
+    {
+        AuthSession.OnChange -= HandleStateChanged;
+        SidebarState.OnChange -= HandleStateChanged;
+        Navigation.LocationChanged -= HandleLocationChanged;
+    }
+}
