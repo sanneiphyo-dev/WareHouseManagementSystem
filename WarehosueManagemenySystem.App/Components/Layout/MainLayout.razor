@@ -56,14 +56,11 @@ else
                     <span class="small fw-semibold">@CurrentWarehouseText</span>
                 </div>
 
-                <!-- Right Header: Theme Toggle + gbank-style User Avatar Dropdown -->
+                <!-- Right Header: Theme Toggle + User Avatar Dropdown -->
                 <div class="d-flex align-items-center gap-2 position-relative">
-                    <button type="button"
-                            class="btn btn-sm btn-outline-secondary"
-                            aria-label="Toggle color theme"
-                            @onclick="SidebarState.ToggleThemeAsync">
+                    <ShadcnButton Variant="outline" Size="sm" AriaLabel="Toggle color theme" OnClick="SidebarState.ToggleThemeAsync">
                         @(SidebarState.IsDarkMode ? "☀ Light" : "🌙 Dark")
-                    </button>
+                    </ShadcnButton>
 
                     <button type="button"
                             class="wms-header-avatar-btn"
@@ -89,9 +86,9 @@ else
                                 My Profile
                             </button>
                             <div class="px-2 pt-2 pb-1">
-                                <button type="button" class="btn btn-sm btn-danger w-100" @onclick="HandleLogoutAsync">
+                                <ShadcnButton Variant="destructive" Size="sm" Class="w-100" OnClick="HandleLogoutAsync">
                                     Logout
-                                </button>
+                                </ShadcnButton>
                             </div>
                         </div>
                     }

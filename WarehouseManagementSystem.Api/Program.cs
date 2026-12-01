@@ -6,9 +6,13 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using WarehouseManagementSystem.Api.Features.Admin;
 using WarehouseManagementSystem.Api.Features.Auth;
+using WarehouseManagementSystem.Api.Features.Customer;
 using WarehouseManagementSystem.Api.Features.Inbound;
 using WarehouseManagementSystem.Api.Features.Inventory;
-using WarehouseManagementSystem.Api.Features.MasterData;
+using WarehouseManagementSystem.Api.Features.Product;
+using WarehouseManagementSystem.Api.Features.ProductCategory;
+using WarehouseManagementSystem.Api.Features.Supplier;
+using WarehouseManagementSystem.Api.Features.UnitsOfMeasure;
 using WarehouseManagementSystem.Api.Features.Warehouse;
 using WareHouseManagementSystem.Database.Shared;
 
@@ -69,7 +73,11 @@ builder.Services.AddSingleton<IAuthorizationHandler, PermissionAuthorizationHand
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IAdminService, AdminService>();
 builder.Services.AddScoped<IWarehouseService, WarehouseService>();
-builder.Services.AddScoped<IMasterDataService, MasterDataService>();
+builder.Services.AddScoped<IProductCategoryService, ProductCategoryService>();
+builder.Services.AddScoped<IProductService, ProductService>();
+builder.Services.AddScoped<IUnitsOfMeasureService, UnitsOfMeasureService>();
+builder.Services.AddScoped<ISupplierService, SupplierService>();
+builder.Services.AddScoped<ICustomerService, CustomerService>();
 builder.Services.AddScoped<IInboundService, InboundService>();
 builder.Services.AddScoped<IInventoryService, InventoryService>();
 

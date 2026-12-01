@@ -1,0 +1,33 @@
+<div class="sh-card @Class">
+    @if (!string.IsNullOrWhiteSpace(Title) || HeaderAction is not null)
+    {
+        <div class="sh-card-header">
+            <div>
+                @if (!string.IsNullOrWhiteSpace(Title))
+                {
+                    <div class="sh-card-title">@Title</div>
+                }
+                @if (!string.IsNullOrWhiteSpace(Description))
+                {
+                    <div class="sh-card-desc">@Description</div>
+                }
+            </div>
+            @if (HeaderAction is not null)
+            {
+                <div>@HeaderAction</div>
+            }
+        </div>
+    }
+    <div class="@(NoPadding ? "" : "sh-card-body")">
+        @ChildContent
+    </div>
+</div>
+
+@code {
+    [Parameter] public string? Title { get; set; }
+    [Parameter] public string? Description { get; set; }
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public bool NoPadding { get; set; }
+    [Parameter] public RenderFragment? HeaderAction { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

@@ -1,0 +1,9 @@
+<span class="sh-badge sh-badge-@Variant @Class">
+    @ChildContent
+</span>
+
+@code {
+    [Parameter] public string Variant { get; set; } = "default"; // default, secondary, outline, destructive, success, warning
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

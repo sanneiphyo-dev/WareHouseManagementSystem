@@ -29,9 +29,10 @@
 }
 
 .wms-brand-text {
-    color: #f8fafc;
-    font-size: 1.12rem;
+    color: var(--foreground);
+    font-size: 0.98rem;
     font-weight: 700;
+    letter-spacing: -0.02em;
     white-space: nowrap;
 }
 
@@ -43,28 +44,33 @@
 }
 
 .wms-menu-search {
-    font-size: 0.82rem;
-    border-radius: 0.45rem;
-    border: 1px solid var(--wms-sidebar-border);
-    background: rgba(255, 255, 255, 0.06);
-    color: #f8fafc;
+    font-size: 0.8rem;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: var(--background);
+    color: var(--foreground);
 }
 
 .wms-menu-search::placeholder {
-    color: var(--wms-sidebar-muted);
+    color: var(--muted-foreground);
 }
 
 .wms-collapse-btn {
     width: 28px;
     height: 28px;
-    border-radius: 50%;
-    border: 1px solid var(--wms-sidebar-border);
-    background: rgba(255, 255, 255, 0.05);
-    color: #60a5fa;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: var(--background);
+    color: var(--muted-foreground);
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    transition: background-color 0.15s ease, transform 0.15s ease;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.wms-collapse-btn:hover {
+    background: var(--muted);
+    color: var(--foreground);
 }
 
 .wms-collapse-btn:hover {
@@ -165,7 +171,7 @@
 ::deep .wms-profile-name {
     font-size: 0.82rem;
     font-weight: 600;
-    color: #f8fafc;
+    color: var(--foreground);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
