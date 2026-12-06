@@ -2,7 +2,7 @@
   <Folder Name="/Solution Items/">
     <File Path="Readme.md" />
   </Folder>
-  <Project Path="WarehosueManagemenySystem.App/WarehosueManagemenySystem.App.csproj" />
   <Project Path="WarehouseManagementSystem.Api/WarehouseManagementSystem.Api.csproj" />
+  <Project Path="WareHouseManagementSystem.App/WareHouseManagementSystem.App.csproj" Id="905bbadc-b46e-46a8-bc62-280fd3a2bbd6" />
   <Project Path="WareHouseManagementSystem.Database/WareHouseManagementSystem.Database.csproj" />
 </Solution>

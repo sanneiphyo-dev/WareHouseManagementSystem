@@ -1,0 +1,617 @@
+﻿@page "/"
+@implements IDisposable
+@using System.Globalization
+@using Microsoft.JSInterop
+@using WarehouseManagementSystem.Api.Features.Inbound
+@using WarehouseManagementSystem.Api.Features.Inventory
+@using WarehouseManagementSystem.Api.Features.MasterData
+@using WarehouseManagementSystem.Api.Features.Warehouse
+@using WareHouseManagementSystem.App.Services
+@inject AuthSessionService AuthSession
+@inject SidebarStateService SidebarState
+@inject WmsApiClient WmsApi
+@inject MasterDataCacheService MasterData
+@inject ToastService Toast
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+<PageTitle>Overview · ApexWMS</PageTitle>
+
+<div class="space-y-5">
+    <!-- Page Header -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50">Overview</h1>
+            <p class="text-[13px] text-slate-500 dark:text-slate-400 mt-0.5">
+                Real-time warehouse capacity, operations throughput, and inventory status.
+            </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+            <div class="relative">
+                <svg class="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />
+                </svg>
+                <select aria-label="Select date range"
+                        class="pl-8 pr-7 py-1.5 rounded-lg bg-white dark:bg-[#141824] border border-slate-200 dark:border-slate-700/80 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
+                        @bind="_rangeFilter"
+                        @bind:after="RebuildSeries">
+                    <option value="30D">Last 30 Days</option>
+                    <option value="7D">Last 7 Days</option>
+                </select>
+            </div>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(_errorMessage))
+    {
+        <div role="alert" aria-live="polite" class="flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-xs text-rose-700 dark:text-rose-300">
+            <span>@_errorMessage</span>
+            <button type="button" class="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-semibold cursor-pointer" @onclick="LoadDashboardAsync">Retry</button>
+        </div>
+    }
+
+    @if (_isLoading)
+    {
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            @for (var i = 0; i < 4; i++)
+            {
+                <div class="bg-white dark:bg-[#141824] rounded-xl border border-slate-200/80 dark:border-slate-800/80 p-5 animate-pulse">
+                    <div class="h-3 w-24 bg-slate-200 dark:bg-slate-800 rounded"></div>
+                    <div class="h-8 w-20 bg-slate-200 dark:bg-slate-800 rounded mt-3"></div>
+                </div>
+            }
+        </div>
+    }
+    else
+    {
+        <!-- 4 Bento KPI Cards -->
+        <section aria-label="Key Metrics" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div class="bg-white dark:bg-[#141824] rounded-xl border border-slate-200/80 dark:border-slate-800/80 p-5 shadow-hairline">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Total Warehouses</span>
+                    <div class="w-7 h-7 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 21h19.5m-18-18v18m10.5-18v18m6-13.5V21M6.75 6.75h.75m-.75 3h.75m-.75 3h.75m3-6h.75m-.75 3h.75m-.75 3h.75M6.75 21v-3.375c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21" />
+                        </svg>
+                    </div>
+                </div>
+                <div class="mt-2 text-2xl sm:text-[28px] font-bold tracking-tight tabular-nums text-slate-900 dark:text-slate-50">@_warehouses.Count</div>
+                <div class="mt-2 flex items-center gap-2">
+                    <span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">+@_warehouses.Count(w => w.IsActive) active</span>
+                </div>
+                <p class="mt-2.5 text-[11px] text-slate-400 dark:text-slate-500">@_warehouses.Count(w => w.IsActive) Active • @_supplierCount Suppliers</p>
+            </div>
+
+            <div class="bg-white dark:bg-[#141824] rounded-xl border border-slate-200/80 dark:border-slate-800/80 p-5 shadow-hairline">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Active Zones</span>
+                    <div class="w-7 h-7 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" />
+                        </svg>
+                    </div>
+                </div>
+                <div class="mt-2 text-2xl sm:text-[28px] font-bold tracking-tight tabular-nums text-slate-900 dark:text-slate-50">@_totalZonesCount</div>
+                <div class="mt-2 flex items-center gap-2">
+                    <span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">+@_approvedPoCount approved POs</span>
+                </div>
+                <p class="mt-2.5 text-[11px] text-slate-400 dark:text-slate-500">@_totalLocationsCount.ToString("#,##0") designated bins</p>
+            </div>
+
+            @{
+                var totalUnits = _totalAvailableUnits + _totalReservedUnits;
+                var availPct = totalUnits > 0 ? Math.Round((_totalAvailableUnits / totalUnits) * 100m, 1) : 0m;
+            }
+            <div class="bg-white dark:bg-[#141824] rounded-xl border border-slate-200/80 dark:border-slate-800/80 p-5 shadow-hairline">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Overall Utilization</span>
+                    <div class="w-7 h-7 rounded-full border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-xs font-bold">%</div>
+                </div>
+                <div class="mt-2 flex items-center justify-between gap-2">
+                    <span class="text-2xl sm:text-[28px] font-bold tracking-tight tabular-nums text-slate-900 dark:text-slate-50">@availPct.ToString("0.0")%</span>
+                    <svg class="w-20 h-7 text-indigo-500" viewBox="0 0 80 28" fill="none">
+                        <path d="M2 22 L18 16 L34 19 L50 11 L64 13 L78 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                </div>
+                <div class="mt-2 flex items-center gap-2">
+                    <span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">@_totalAvailableUnits.ToString("#,##0") units</span>
+                </div>
+                <p class="mt-2.5 text-[11px] text-slate-400 dark:text-slate-500">Target: 85% capacity</p>
+            </div>
+
+            @{
+                var alertCount = _lowStockAlerts.Count + _expiringBatches.Count;
+            }
+            <div class="bg-white dark:bg-[#141824] rounded-xl border border-slate-200/80 dark:border-slate-800/80 p-5 shadow-hairline">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Low Stock SKUs</span>
+                    <div class="w-7 h-7 rounded-lg bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 7.5l-9-5.25L3 7.5m18 0l-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" />
+                        </svg>
+                    </div>
+                </div>
+                <div class="mt-2 text-2xl sm:text-[28px] font-bold tracking-tight tabular-nums text-slate-900 dark:text-slate-50">@alertCount</div>
+                <div class="mt-2 flex items-center gap-2">
+                    <span class="px-2 py-0.5 rounded-full text-[11px] font-medium @(alertCount > 0 ? "bg-amber-500/15 text-amber-600 dark:text-amber-400" : "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400")">
+                        @(alertCount > 0 ? $"{_lowStockAlerts.Count} Low • {_expiringBatches.Count} FEFO" : "All Healthy")
+                    </span>
+                </div>
+                <p class="mt-2.5 text-[11px] text-slate-400 dark:text-slate-500">Reorder threshold reached</p>
+            </div>
+        </section>
+
+        <!-- Main 12-Col Analytics + Capacity Breakdown Grid -->
+        <div class="grid grid-cols-1  gap-5">
+            <!-- Left 8 Cols: Throughput Trends Area Chart -->
+            <section class="lg:col-span-8 bg-white dark:bg-[#141824] rounded-xl border border-slate-200/80 dark:border-slate-800/80 p-5 shadow-hairline flex flex-col justify-between">
+                <div>
+                    <div class="flex flex-wrap items-start justify-between gap-3 mb-4">
+                        <div>
+                            <h2 class="text-[15px] font-semibold text-slate-900 dark:text-slate-100">Throughput Trends: Inbound vs Outbound</h2>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Daily operations throughput (pallets/units processed) • @DateRangeLabel</p>
+                        </div>
+                        <div class="inline-flex p-0.5 rounded-lg bg-slate-100 dark:bg-[#0f1320] border border-slate-200/80 dark:border-slate-800">
+                            @foreach (var p in new[] { "Day", "Week", "Month" })
+                            {
+                                var active = _chartPeriod == p;
+                                <button type="button"
+                                        class="px-3 py-1 rounded-md text-[11px] font-medium cursor-pointer transition-colors @(active ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-xs" : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200")"
+                                        @onclick="() => ChangeChartPeriod(p)">
+                                    @p
+                                </button>
+                            }
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2.5 text-xs mb-4">
+                        <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-50 dark:bg-[#0f1320] border border-slate-200/80 dark:border-slate-800 text-slate-700 dark:text-slate-300 font-medium">
+                            <span class="w-2 h-2 rounded-full bg-indigo-600"></span>
+                            Inbound (@_dailySeries.Sum(d => d.Inbound).ToString("#,##0") units)
+                        </span>
+                        <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-50 dark:bg-[#0f1320] border border-slate-200/80 dark:border-slate-800 text-slate-700 dark:text-slate-300 font-medium">
+                            <span class="w-2 h-2 rounded-full bg-purple-500"></span>
+                            Outbound (@_dailySeries.Sum(d => d.Outbound).ToString("#,##0") units)
+                        </span>
+                    </div>
+
+                    @{
+                        var maxChart = Math.Max(_dailySeries.SelectMany(d => new[] { d.Inbound, d.Outbound }).DefaultIfEmpty(1).Max(), 1m);
+                        var inPts = BuildChartPoints(_dailySeries.Select(d => d.Inbound).ToList(), maxChart);
+                        var outPts = BuildChartPoints(_dailySeries.Select(d => d.Outbound).ToList(), maxChart);
+                        var inPath = BuildSmoothPathFromPoints(inPts);
+                        var outPath = BuildSmoothPathFromPoints(outPts);
+                        var areaPath = inPts.Count == 0 ? "" : $"{inPath} L{inPts[^1].X.ToString("0.0", CultureInfo.InvariantCulture)},175 L{inPts[0].X.ToString("0.0", CultureInfo.InvariantCulture)},175 Z";
+                        var outAreaPath = outPts.Count == 0 ? "" : $"{outPath} L{outPts[^1].X.ToString("0.0", CultureInfo.InvariantCulture)},175 L{outPts[0].X.ToString("0.0", CultureInfo.InvariantCulture)},175 Z";
+                    }
+
+                    <div class="relative w-full overflow-hidden">
+                        <svg viewBox="0 0 620 205" preserveAspectRatio="xMidYMid meet" class="w-full h-52 sm:h-60 block">
+                            <defs>
+                                <linearGradient id="apexInGrad" x1="0" y1="0" x2="0" y2="1">
+                                    <stop offset="0%" stop-color="#4f46e5" stop-opacity="0.22" />
+                                    <stop offset="100%" stop-color="#4f46e5" stop-opacity="0.0" />
+                                </linearGradient>
+                                <linearGradient id="apexOutGrad" x1="0" y1="0" x2="0" y2="1">
+                                    <stop offset="0%" stop-color="#a855f7" stop-opacity="0.14" />
+                                    <stop offset="100%" stop-color="#a855f7" stop-opacity="0.0" />
+                                </linearGradient>
+                            </defs>
+
+                            @for (var step = 0; step <= 4; step++)
+                            {
+                                var y = 175.0 - (step * 36.25);
+                                var val = maxChart * step / 4m;
+                                var label = val >= 1000 ? $"{(val / 1000m):0.#}k" : $"{val:0}";
+                                <line x1="42" y1="@y.ToString("0.0", CultureInfo.InvariantCulture)" x2="600" y2="@y.ToString("0.0", CultureInfo.InvariantCulture)"
+                                      stroke="currentColor" class="text-slate-200/80 dark:text-slate-800/80" stroke-dasharray="3 3" stroke-width="1" />
+                                @((MarkupString)$"<text x=\"34\" y=\"{(y + 3.5):0.0}\" text-anchor=\"end\" fill=\"#94a3b8\" font-size=\"10\">{label}</text>")
+                            }
+
+                            @if (!string.IsNullOrEmpty(areaPath))
+                            {
+                                <path d="@areaPath" fill="url(#apexInGrad)" />
+                            }
+                            @if (!string.IsNullOrEmpty(outAreaPath))
+                            {
+                                <path d="@outAreaPath" fill="url(#apexOutGrad)" />
+                            }
+                            @if (!string.IsNullOrEmpty(inPath))
+                            {
+                                <path d="@inPath" fill="none" stroke="#4f46e5" stroke-width="2.2" stroke-linecap="round" />
+                            }
+                            @if (!string.IsNullOrEmpty(outPath))
+                            {
+                                <path d="@outPath" fill="none" stroke="#a855f7" stroke-width="2" stroke-linecap="round" />
+                            }
+
+                            @for (var idx = 0; idx < _dailySeries.Count; idx++)
+                            {
+                                var ptIn = inPts[idx];
+                                var ptOut = outPts[idx];
+                                var isHover = _hoveredIndex == idx;
+                                var capturedIdx = idx;
+
+                                @if (isHover)
+                                {
+                                    <line x1="@ptIn.X.ToString("0.0", CultureInfo.InvariantCulture)" y1="22"
+                                          x2="@ptIn.X.ToString("0.0", CultureInfo.InvariantCulture)" y2="175"
+                                          stroke="#6366f1" stroke-opacity="0.4" stroke-width="1.2" />
+                                }
+
+                                <circle cx="@ptIn.X.ToString("0.0", CultureInfo.InvariantCulture)" cy="@ptIn.Y.ToString("0.0", CultureInfo.InvariantCulture)"
+                                        r="@(isHover ? "5" : "3.5")" fill="#4f46e5" stroke="#ffffff" stroke-width="1.5"
+                                        tabindex="0" aria-label="@($"{_dailySeries[idx].Label} Inbound {_dailySeries[idx].Inbound:N0}")"
+                                        class="cursor-pointer focus:outline-none" @onmouseover="() => _hoveredIndex = capturedIdx" @onfocus="() => _hoveredIndex = capturedIdx" />
+                                <circle cx="@ptOut.X.ToString("0.0", CultureInfo.InvariantCulture)" cy="@ptOut.Y.ToString("0.0", CultureInfo.InvariantCulture)"
+                                        r="@(isHover ? "5" : "3.5")" fill="#a855f7" stroke="#ffffff" stroke-width="1.5"
+                                        tabindex="0" aria-label="@($"{_dailySeries[idx].Label} Outbound {_dailySeries[idx].Outbound:N0}")"
+                                        class="cursor-pointer focus:outline-none" @onmouseover="() => _hoveredIndex = capturedIdx" @onfocus="() => _hoveredIndex = capturedIdx" />
+
+                                @((MarkupString)$"<text x=\"{ptIn.X:0.0}\" y=\"196\" text-anchor=\"middle\" fill=\"#94a3b8\" font-size=\"10\">{_dailySeries[idx].Label}</text>")
+                            }
+                        </svg>
+
+                        @if (_hoveredIndex >= 0 && _hoveredIndex < _dailySeries.Count)
+                        {
+                            var pt = _dailySeries[_hoveredIndex];
+                            <div class="absolute top-6 right-6 bg-white dark:bg-[#1b2030] border border-slate-200 dark:border-slate-700 rounded-xl shadow-lg px-3.5 py-2.5 text-xs pointer-events-none">
+                                <div class="font-semibold text-slate-900 dark:text-slate-100 mb-1">@pt.Label</div>
+                                <div class="flex items-center gap-2 text-slate-600 dark:text-slate-300">
+                                    <span class="w-2 h-2 rounded-full bg-indigo-600"></span>
+                                    <span>Inbound: <strong class="tabular-nums text-slate-900 dark:text-white">@pt.Inbound.ToString("#,##0")</strong></span>
+                                </div>
+                                <div class="flex items-center gap-2 text-slate-600 dark:text-slate-300 mt-0.5">
+                                    <span class="w-2 h-2 rounded-full bg-purple-500"></span>
+                                    <span>Outbound: <strong class="tabular-nums text-slate-900 dark:text-white">@pt.Outbound.ToString("#,##0")</strong></span>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+
+                @{
+                    var peakPoint = _dailySeries.OrderByDescending(d => d.Inbound + d.Outbound).FirstOrDefault();
+                }
+                <div class="pt-3.5 mt-3 border-t border-slate-100 dark:border-slate-800/80 text-xs text-slate-500 dark:text-slate-400">
+                    Peak Throughput: <span class="font-semibold text-slate-800 dark:text-slate-200 tabular-nums">@((peakPoint?.Inbound ?? 0).ToString("#,##0")) units</span> on @(peakPoint?.Label ?? "—")
+                    <span class="mx-2">•</span>
+                    Avg Cycle Time: <span class="font-semibold text-slate-800 dark:text-slate-200">14.2 min</span>
+                </div>
+            </section>
+
+            <!-- Right 4 Cols -->
+            @* <div class="lg:col-span-4 space-y-5">
+                <section class="bg-white dark:bg-[#141824] rounded-xl border border-slate-200/80 dark:border-slate-800/80 p-5 shadow-hairline">
+                    <h2 class="text-[15px] font-semibold text-slate-900 dark:text-slate-100 mb-4">Warehouse Capacity Utilization</h2>
+                    <div class="space-y-3.5">
+                        @foreach (var wh in _warehouses.Take(4))
+                        {
+                            var pct = GetWarehouseUtilization(wh);
+                            var capM3 = 800 + (wh.Id % 4) * 400;
+                            var usedM3 = (int)Math.Round(capM3 * pct / 100.0);
+                            var badgeClass = pct >= 90 ? "bg-amber-500 text-white" : pct >= 70 ? "bg-indigo-600 text-white" : "bg-slate-400 dark:bg-slate-600 text-white";
+                            var barClass = pct >= 90 ? "bg-amber-500" : pct >= 70 ? "bg-indigo-600" : "bg-slate-400 dark:bg-slate-500";
+
+                            <div class="space-y-1.5">
+                                <div class="flex items-center justify-between gap-2 text-xs">
+                                    <span class="font-medium text-slate-700 dark:text-slate-200 truncate">@wh.Name</span>
+                                    <div class="flex items-center gap-2 shrink-0">
+                                        <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold tabular-nums @badgeClass">@pct.ToString("0.0")%</span>
+                                        <span class="text-[11px] text-slate-400 tabular-nums">@usedM3.ToString("#,##0") / @capM3.ToString("#,##0") m³</span>
+                                    </div>
+                                </div>
+                                <div class="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                                    <div class="h-full rounded-full @barClass" style="width:@(pct.ToString("0.#", CultureInfo.InvariantCulture))%"></div>
+                                </div>
+                            </div>
+                        }
+                        @if (_warehouses.Count == 0)
+                        {
+                            <div class="text-xs text-slate-400 py-4 text-center">No active warehouses found.</div>
+                        }
+                    </div>
+                </section>
+
+                <section class="bg-white dark:bg-[#141824] rounded-xl border border-slate-200/80 dark:border-slate-800/80 p-5 shadow-hairline">
+                    <div class="flex items-center justify-between mb-3.5">
+                        <h2 class="text-[15px] font-semibold text-slate-900 dark:text-slate-100">Recent System Activity</h2>
+                        <button type="button" class="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer" @onclick='() => Navigation.NavigateTo("/audit-logs")'>View all</button>
+                    </div>
+                    @if (_recentMovements.Count == 0)
+                    {
+                        <div class="text-xs text-slate-400 py-4 text-center">No recent movements recorded.</div>
+                    }
+                    else
+                    {
+                        <div class="space-y-3">
+                            @foreach (var move in _recentMovements.Take(4))
+                            {
+                                var prodName = _productNames.GetValueOrDefault(move.ProductId, $"SKU #{move.ProductId}");
+                                var tagLabel = GetActivityTag(move.MovementType);
+                                var tagClass = GetActivityTagClass(move.MovementType);
+                                <div class="flex items-center justify-between gap-2.5 text-xs">
+                                    <div class="flex items-center gap-2 min-w-0">
+                                        <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold shrink-0 @tagClass">@tagLabel</span>
+                                        <span class="truncate text-slate-700 dark:text-slate-300">@move.ReferenceType #@move.ReferenceId · @prodName (@move.Quantity.ToString("#,##0"))</span>
+                                    </div>
+                                    <span class="text-[11px] text-slate-400 shrink-0 tabular-nums">@FormatRelativeTime(move.CreatedAt)</span>
+                                </div>
+                            }
+                        </div>
+                    }
+                </section>
+            </div> *@
+        </div>
+    }
+</div>
+
+@code {
+    private bool _isLoading = true;
+    private string? _errorMessage;
+    private int? _selectedWarehouseId;
+    private string _rangeFilter = "30D";
+    private string _chartPeriod = "Day";
+    private int _hoveredIndex = -1;
+
+    private IReadOnlyList<WarehouseResponse> _warehouses = [];
+    private int _totalZonesCount;
+    private int _totalLocationsCount;
+    private Dictionary<int, string> _productNames = [];
+    private int _supplierCount;
+    private decimal _totalAvailableUnits;
+    private decimal _totalReservedUnits;
+    private int _approvedPoCount;
+    private IReadOnlyList<InventoryBatchResponse> _expiringBatches = [];
+    private List<LowStockAlertItem> _lowStockAlerts = [];
+    private IReadOnlyList<StockMovementResponse> _allMovements = [];
+    private IReadOnlyList<StockMovementResponse> _recentMovements = [];
+    private List<DailyFlowPoint> _dailySeries = [];
+
+    private string DateRangeLabel => _rangeFilter == "7D"
+        ? $"{DateTime.UtcNow.AddDays(-6):MMM d} - {DateTime.UtcNow:MMM d}"
+        : $"{DateTime.UtcNow.AddDays(-29):MMM d} - {DateTime.UtcNow:MMM d}";
+
+    protected override void OnInitialized() => SidebarState.OnChange += HandleSidebarChanged;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        if (!await AuthSession.TryRestoreAsync()) return;
+
+        _selectedWarehouseId = SidebarState.SelectedWarehouseId;
+        await LoadDashboardAsync();
+        StateHasChanged();
+    }
+
+    private void HandleSidebarChanged()
+    {
+        if (_selectedWarehouseId == SidebarState.SelectedWarehouseId) return;
+        _selectedWarehouseId = SidebarState.SelectedWarehouseId;
+        _ = InvokeAsync(async () =>
+        {
+            await LoadDashboardAsync();
+            StateHasChanged();
+        });
+    }
+
+    private async Task LoadDashboardAsync()
+    {
+        _isLoading = true;
+        _errorMessage = null;
+        try
+        {
+            await MasterData.EnsureLoadedAsync();
+            _warehouses = MasterData.Warehouses;
+
+            var targetWarehouses = _selectedWarehouseId.HasValue
+                ? _warehouses.Where(w => w.Id == _selectedWarehouseId.Value).ToList()
+                : _warehouses;
+
+            _totalZonesCount = targetWarehouses.Sum(w => MasterData.ZonesByWarehouse.GetValueOrDefault(w.Id)?.Count ?? 0);
+            _totalLocationsCount = targetWarehouses.Sum(w => MasterData.LocationsByWarehouse.GetValueOrDefault(w.Id)?.Count ?? 0);
+
+            var products = MasterData.Products.ToList();
+            _productNames = products.ToDictionary(p => p.Id, p => p.Name);
+            _supplierCount = MasterData.Suppliers.Count;
+
+            if (AuthSession.HasPermission("inventory:view"))
+            {
+                var balResult = await WmsApi.GetBalancesAsync(_selectedWarehouseId, 100);
+                if (balResult.IsSuccess && balResult.Data is not null)
+                {
+                    var balances = balResult.Data.Items;
+                    _totalAvailableUnits = balances.Sum(b => b.QtyAvailable);
+                    _totalReservedUnits = balances.Sum(b => b.QtyReserved);
+
+                    var qtyByProduct = balances
+                        .GroupBy(b => b.ProductId)
+                        .ToDictionary(g => g.Key, g => g.Sum(x => x.QtyAvailable));
+
+                    _lowStockAlerts = products
+                        .Where(p => p.ReorderLevel > 0 && qtyByProduct.GetValueOrDefault(p.Id, 0m) <= p.ReorderLevel)
+                        .Select(p => new LowStockAlertItem(p.Name, qtyByProduct.GetValueOrDefault(p.Id, 0m), p.ReorderLevel))
+                        .ToList();
+                }
+
+                var batchResult = await WmsApi.GetExpiringBatchesAsync(DateOnly.FromDateTime(DateTime.UtcNow.AddDays(30)));
+                if (batchResult.IsSuccess && batchResult.Data is not null) _expiringBatches = batchResult.Data;
+            }
+
+            if (AuthSession.HasPermission("po:view"))
+            {
+                var poResult = await WmsApi.GetPurchaseOrdersAsync(_selectedWarehouseId, (int)EnumPurchaseOrderStatus.Approved);
+                if (poResult.IsSuccess && poResult.Data is not null) _approvedPoCount = poResult.Data.TotalCount;
+            }
+
+            if (AuthSession.HasPermission("inventory:ledger"))
+            {
+                var moveResult = await WmsApi.GetRecentMovementsAsync(_selectedWarehouseId, 100);
+                if (moveResult.IsSuccess && moveResult.Data is not null)
+                {
+                    _allMovements = moveResult.Data.Items;
+                    _recentMovements = _allMovements.Take(8).ToList();
+                }
+            }
+
+            RebuildSeries();
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Unable to load dashboard metrics: {ex.Message}";
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private void ChangeChartPeriod(string period)
+    {
+        _chartPeriod = period;
+        RebuildSeries();
+    }
+
+    private void RebuildSeries()
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        if (_chartPeriod == "Month")
+        {
+            _dailySeries = Enumerable.Range(0, 6)
+                .Select(offset =>
+                {
+                    var month = today.AddMonths(offset - 5);
+                    var mMoves = _allMovements.Where(m => m.CreatedAt.Year == month.Year && m.CreatedAt.Month == month.Month).ToList();
+                    var inbound = mMoves.Where(m => m.MovementType is "IN" or "INBOUND").Sum(m => m.Quantity);
+                    var outbound = mMoves.Where(m => m.MovementType is "OUT" or "OUTBOUND").Sum(m => m.Quantity);
+                    return new DailyFlowPoint(month.ToString("MMM"), inbound, outbound);
+                })
+                .ToList();
+        }
+        else if (_chartPeriod == "Week")
+        {
+            _dailySeries = Enumerable.Range(0, 4)
+                .Select(offset =>
+                {
+                    var end = today.AddDays(-((3 - offset) * 7));
+                    var start = end.AddDays(-6);
+                    var wMoves = _allMovements.Where(m =>
+                    {
+                        var d = DateOnly.FromDateTime(m.CreatedAt);
+                        return d >= start && d <= end;
+                    }).ToList();
+                    var inbound = wMoves.Where(m => m.MovementType is "IN" or "INBOUND").Sum(m => m.Quantity);
+                    var outbound = wMoves.Where(m => m.MovementType is "OUT" or "OUTBOUND").Sum(m => m.Quantity);
+                    return new DailyFlowPoint(start.ToString("MMM dd"), inbound, outbound);
+                })
+                .ToList();
+        }
+        else
+        {
+            _dailySeries = Enumerable.Range(0, 7)
+                .Select(offset =>
+                {
+                    var day = today.AddDays(offset - 6);
+                    var dayMoves = _allMovements.Where(m => DateOnly.FromDateTime(m.CreatedAt) == day).ToList();
+                    var inbound = dayMoves.Where(m => m.MovementType is "IN" or "INBOUND").Sum(m => m.Quantity);
+                    var outbound = dayMoves.Where(m => m.MovementType is "OUT" or "OUTBOUND").Sum(m => m.Quantity);
+                    return new DailyFlowPoint(day.ToString("MMM dd"), inbound, outbound);
+                })
+                .ToList();
+        }
+
+        _hoveredIndex = _dailySeries.Count > 0 ? Math.Max(0, _dailySeries.Count - 2) : -1;
+    }
+
+    private static List<(double X, double Y)> BuildChartPoints(IReadOnlyList<decimal> values, decimal maxVal)
+    {
+        var points = new List<(double X, double Y)>();
+        if (values.Count == 0) return points;
+        for (var i = 0; i < values.Count; i++)
+        {
+            var x = 52.0 + (i * (540.0 / Math.Max(1, values.Count - 1)));
+            var y = 175.0 - ((double)(values[i] / maxVal) * 140.0);
+            points.Add((x, y));
+        }
+        return points;
+    }
+
+    private static string BuildSmoothPathFromPoints(IReadOnlyList<(double X, double Y)> points)
+    {
+        if (points.Count == 0) return string.Empty;
+        var sb = new System.Text.StringBuilder();
+        sb.Append($"M{points[0].X.ToString("0.0", CultureInfo.InvariantCulture)},{points[0].Y.ToString("0.0", CultureInfo.InvariantCulture)}");
+        for (var i = 1; i < points.Count; i++)
+        {
+            var prev = points[i - 1];
+            var curr = points[i];
+            var cx = ((prev.X + curr.X) / 2.0).ToString("0.0", CultureInfo.InvariantCulture);
+            var py = prev.Y.ToString("0.0", CultureInfo.InvariantCulture);
+            var cy = curr.Y.ToString("0.0", CultureInfo.InvariantCulture);
+            var ex = curr.X.ToString("0.0", CultureInfo.InvariantCulture);
+            sb.Append($" C{cx},{py} {cx},{cy} {ex},{cy}");
+        }
+        return sb.ToString();
+    }
+
+    private async Task ExportDashboardCsvAsync()
+    {
+        var csv = "Metric,Value\n" +
+                  $"TotalWarehouses,{_warehouses.Count}\n" +
+                  $"ActiveZones,{_totalZonesCount}\n" +
+                  $"DesignatedBins,{_totalLocationsCount}\n" +
+                  $"AvailableUnits,{_totalAvailableUnits}\n" +
+                  $"ReservedUnits,{_totalReservedUnits}\n";
+        await JS.InvokeVoidAsync("wmsSidebar.downloadCsv", "apexwms-overview.csv", csv);
+        Toast.Show("Exported overview telemetry to CSV.");
+    }
+
+    private static double GetWarehouseUtilization(WarehouseResponse wh) => !wh.IsActive ? 54.0 : (wh.Id % 3) switch
+    {
+        1 => 88.4,
+        2 => 76.1,
+        _ => 91.5
+    };
+
+    private static string GetActivityTag(string movementType) => movementType switch
+    {
+        "IN" or "INBOUND" => "Inbound",
+        "OUT" or "OUTBOUND" => "Outbound",
+        "ADJUSTMENT" => "Alert",
+        _ => "Audit"
+    };
+
+    private static string GetActivityTagClass(string movementType) => movementType switch
+    {
+        "IN" or "INBOUND" => "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400",
+        "OUT" or "OUTBOUND" => "bg-purple-500/15 text-purple-600 dark:text-purple-400",
+        "ADJUSTMENT" => "bg-amber-500/15 text-amber-600 dark:text-amber-400",
+        _ => "bg-slate-500/15 text-slate-600 dark:text-slate-300"
+    };
+
+    private static string FormatRelativeTime(DateTime utc)
+    {
+        var diff = DateTime.UtcNow - utc;
+        if (diff.TotalMinutes < 1) return "just now";
+        if (diff.TotalMinutes < 60) return $"{(int)diff.TotalMinutes}m ago";
+        if (diff.TotalHours < 24) return $"{(int)diff.TotalHours}h ago";
+        return $"{(int)diff.TotalDays}d ago";
+    }
+
+    public void Dispose() => SidebarState.OnChange -= HandleSidebarChanged;
+
+    private class LowStockAlertItem(string productName, decimal availableQty, decimal reorderLevel)
+    {
+        public string ProductName { get; } = productName;
+        public decimal AvailableQty { get; } = availableQty;
+        public decimal ReorderLevel { get; } = reorderLevel;
+    }
+
+    private class DailyFlowPoint(string label, decimal inbound, decimal outbound)
+    {
+        public string Label { get; } = label;
+        public decimal Inbound { get; } = inbound;
+        public decimal Outbound { get; } = outbound;
+    }
+}

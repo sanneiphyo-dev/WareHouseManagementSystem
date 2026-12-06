@@ -33,20 +33,38 @@ public class AdminService(
             }
 
             var totalCount = await query.CountAsync(cancellationToken);
-            var items = await query
+            var rawUsers = await query
                 .OrderByDescending(u => u.Id)
                 .Skip((normalizedPage - 1) * normalizedSize)
                 .Take(normalizedSize)
-                .Select(u => new UserListItemResponse
+                .ToListAsync(cancellationToken);
+
+            var userIds = rawUsers.Select(u => u.Id).ToList();
+            var userRoles = await db.TblUserRoles.AsNoTracking()
+                .Where(ur => userIds.Contains(ur.UserId))
+                .ToListAsync(cancellationToken);
+            var roleMap = await db.TblRoles.AsNoTracking()
+                .ToDictionaryAsync(r => r.Id, r => r.Name, cancellationToken);
+            var whMap = await db.TblWarehouses.AsNoTracking()
+                .ToDictionaryAsync(w => w.Id, w => w.Name, cancellationToken);
+
+            var items = rawUsers.Select(u =>
+            {
+                var ur = userRoles.FirstOrDefault(x => x.UserId == u.Id);
+                return new UserListItemResponse
                 {
                     Id = u.Id,
                     Username = u.Username,
                     Email = u.Email,
                     FullName = u.FullName,
                     IsActive = u.IsActive,
-                    CreatedAt = u.CreatedAt
-                })
-                .ToListAsync(cancellationToken);
+                    CreatedAt = u.CreatedAt,
+                    RoleId = ur?.RoleId,
+                    RoleName = ur is not null && roleMap.TryGetValue(ur.RoleId, out var rName) ? rName : null,
+                    WarehouseId = ur?.WarehouseId,
+                    WarehouseName = ur?.WarehouseId is { } wid && whMap.TryGetValue(wid, out var wName) ? wName : null
+                };
+            }).ToList();
 
             return Result<UserPagedResponse>.Success(
                 new UserPagedResponse
@@ -374,6 +392,110 @@ public class AdminService(
         {
             logger.LogError(ex, "[WarehouseManagementSystem.Api] AssignRolePermissionsAsync => Unexpected error for RoleId {RoleId}", roleId);
             return Result<bool>.SystemError();
+        }
+    }
+
+    public async Task<Result<UserListItemResponse>> UpdateUserAsync(
+        int userId,
+        UpdateUserRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var user = await db.TblUsers.FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
+            if (user is null) return Result<UserListItemResponse>.NotFound("User not found.");
+
+            if (string.IsNullOrWhiteSpace(request.FullName) || string.IsNullOrWhiteSpace(request.Email))
+            {
+                return Result<UserListItemResponse>.ValidationError("Full name and email are required.");
+            }
+
+            user.FullName = request.FullName.Trim();
+            user.Email = request.Email.Trim();
+            user.IsActive = request.IsActive;
+
+            if (request.RoleId.HasValue && request.RoleId.Value > 0)
+            {
+                var existingRoles = await db.TblUserRoles.Where(ur => ur.UserId == userId).ToListAsync(cancellationToken);
+                db.TblUserRoles.RemoveRange(existingRoles);
+                db.TblUserRoles.Add(new TblUserRole
+                {
+                    UserId = userId,
+                    RoleId = request.RoleId.Value,
+                    WarehouseId = request.WarehouseId
+                });
+            }
+
+            await db.SaveChangesAsync(cancellationToken);
+            cache.Remove(PermissionAuthorizationHandler.CacheKey(userId));
+
+            var roleName = request.RoleId.HasValue
+                ? await db.TblRoles.AsNoTracking().Where(r => r.Id == request.RoleId.Value).Select(r => r.Name).FirstOrDefaultAsync(cancellationToken)
+                : null;
+            var whName = request.WarehouseId.HasValue
+                ? await db.TblWarehouses.AsNoTracking().Where(w => w.Id == request.WarehouseId.Value).Select(w => w.Name).FirstOrDefaultAsync(cancellationToken)
+                : null;
+
+            return Result<UserListItemResponse>.Success(new UserListItemResponse
+            {
+                Id = user.Id,
+                Username = user.Username,
+                Email = user.Email,
+                FullName = user.FullName,
+                IsActive = user.IsActive,
+                CreatedAt = user.CreatedAt,
+                RoleId = request.RoleId,
+                RoleName = roleName,
+                WarehouseId = request.WarehouseId,
+                WarehouseName = whName
+            }, "User updated successfully.");
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "[WarehouseManagementSystem.Api] UpdateUserAsync => Unexpected error for UserId {UserId}", userId);
+            return Result<UserListItemResponse>.SystemError();
+        }
+    }
+
+    public async Task<Result<bool>> DeleteUserAsync(int userId, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var user = await db.TblUsers.FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
+            if (user is null) return Result<bool>.NotFound("User not found.");
+
+            var userRoles = await db.TblUserRoles.Where(ur => ur.UserId == userId).ToListAsync(cancellationToken);
+            var tokens = await db.TblRefreshTokens.Where(t => t.UserId == userId).ToListAsync(cancellationToken);
+            db.TblUserRoles.RemoveRange(userRoles);
+            db.TblRefreshTokens.RemoveRange(tokens);
+            db.TblUsers.Remove(user);
+            await db.SaveChangesAsync(cancellationToken);
+            cache.Remove(PermissionAuthorizationHandler.CacheKey(userId));
+
+            return Result<bool>.Success(true, "User deleted successfully.");
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "[WarehouseManagementSystem.Api] DeleteUserAsync => Unexpected error for UserId {UserId}", userId);
+            return Result<bool>.SystemError();
+        }
+    }
+
+    public async Task<Result<IReadOnlyList<int>>> GetRolePermissionsAsync(int roleId, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var ids = await db.TblRolePermissions
+                .AsNoTracking()
+                .Where(rp => rp.RoleId == roleId)
+                .Select(rp => rp.PermissionId)
+                .ToListAsync(cancellationToken);
+            return Result<IReadOnlyList<int>>.Success(ids);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "[WarehouseManagementSystem.Api] GetRolePermissionsAsync => Unexpected error for RoleId {RoleId}", roleId);
+            return Result<IReadOnlyList<int>>.SystemError();
         }
     }
 

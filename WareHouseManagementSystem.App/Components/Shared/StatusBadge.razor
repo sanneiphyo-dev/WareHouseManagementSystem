@@ -1,0 +1,51 @@
+@namespace WareHouseManagementSystem.App.Components.Shared
+
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold @BadgeClasses">
+    @if (ShowDot)
+    {
+        <span class="w-1.5 h-1.5 rounded-full @DotClasses" aria-hidden="true"></span>
+    }
+    <span>@Label</span>
+</span>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+    [Parameter] public string Tone { get; set; } = "auto";
+    [Parameter] public bool ShowDot { get; set; } = true;
+
+    private string ResolvedTone
+    {
+        get
+        {
+            if (!string.Equals(Tone, "auto", StringComparison.OrdinalIgnoreCase))
+                return Tone.ToLowerInvariant();
+
+            var lower = Label.Trim().ToLowerInvariant();
+            if (lower is "active" or "available" or "completed" or "in stock" or "approved" or "yes" or "pickable")
+                return "success";
+            if (lower is "warning" or "reserved" or "maintenance" or "low stock" or "partiallyreceived" or "partially received")
+                return "warning";
+            if (lower is "blocked" or "cancelled" or "out of stock" or "damaged")
+                return "danger";
+            return "neutral";
+        }
+    }
+
+    private string BadgeClasses => ResolvedTone switch
+    {
+        "success" => "bg-[#DCFCE7] text-[#15803D] dark:bg-emerald-500/15 dark:text-emerald-400",
+        "warning" => "bg-[#FEF3C7] text-[#B45309] dark:bg-amber-500/15 dark:text-amber-400",
+        "danger" => "bg-[#FFE4E6] text-[#BE123C] dark:bg-rose-500/15 dark:text-rose-400",
+        "info" => "bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300",
+        _ => "bg-[#F1F5F9] text-[#64748B] dark:bg-slate-800 dark:text-slate-400"
+    };
+
+    private string DotClasses => ResolvedTone switch
+    {
+        "success" => "bg-[#15803D] dark:bg-emerald-400",
+        "warning" => "bg-[#B45309] dark:bg-amber-400",
+        "danger" => "bg-[#BE123C] dark:bg-rose-400",
+        "info" => "bg-indigo-600 dark:bg-indigo-400",
+        _ => "bg-[#64748B] dark:bg-slate-400"
+    };
+}

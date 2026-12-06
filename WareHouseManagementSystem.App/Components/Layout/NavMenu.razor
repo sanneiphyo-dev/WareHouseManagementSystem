@@ -1,0 +1,380 @@
+﻿@using WarehouseManagementSystem.Api.Features.Auth
+@using WarehouseManagementSystem.Api.Features.Warehouse
+@using WareHouseManagementSystem.App.Services
+@inject AuthSessionService AuthSession
+@inject AuthApiClient AuthApi
+@inject SidebarStateService SidebarState
+@inject MasterDataCacheService MasterData
+@inject NavigationManager Nav
+@implements IDisposable
+
+<aside class="fixed lg:sticky top-0 left-0 z-40 h-screen @(IsCollapsedEffective ? "w-[72px]" : "w-64") @(SidebarState.IsMobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0") bg-white dark:bg-[#111521] border-r border-slate-200/80 dark:border-slate-800/80 flex flex-col justify-between transition-all duration-200 ease-out shrink-0"
+       aria-label="Primary Navigation">
+    <div class="flex flex-col min-h-0 flex-1">
+        <!-- Brand Header (ApexWMS v2.4) -->
+        <div class="h-14 px-4 flex items-center justify-between border-b border-slate-200/80 dark:border-slate-800/80 shrink-0">
+            <a href="/" class="flex items-center gap-2.5 overflow-hidden">
+                <div class="w-7 h-7 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 7.5l-9-5.25L3 7.5m18 0l-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" />
+                    </svg>
+                </div>
+                @if (!IsCollapsedEffective)
+                {
+                    <div class="truncate flex items-center gap-1.5">
+                        <span class="font-bold text-[15px] tracking-tight text-slate-900 dark:text-slate-100">ApexWMS</span>
+                        <span class="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">v2.4</span>
+                    </div>
+                }
+            </a>
+
+            <button type="button"
+                    title="@(IsCollapsedEffective ? "Expand Sidebar" : "Collapse Sidebar")"
+                    aria-label="Collapse Sidebar"
+                    class="hidden lg:flex w-6 h-6 rounded-md items-center justify-center text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                    @onclick="ToggleCollapseAsync">
+                <svg class="w-3.5 h-3.5 transition-transform duration-200 @(IsCollapsedEffective ? "rotate-180" : "")" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M18.75 19.5l-7.5-7.5 7.5-7.5m-6 15L5.25 12l7.5-7.5" />
+                </svg>
+            </button>
+        </div>
+
+        <!-- Warehouse Selector Dropdown -->
+        @if (!IsCollapsedEffective)
+        {
+            <div class="px-3 pt-3 pb-1">
+                <select aria-label="Select active warehouse"
+                        class="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-[#0b0e17] border border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 focus-visible:ring-2 focus-visible:ring-indigo-500/30"
+                        value="@(SidebarState.SelectedWarehouseId?.ToString() ?? "")"
+                        @onchange="OnWarehouseChanged">
+                    <option value="">All Warehouses (@_warehouses.Count)</option>
+                    @foreach (var wh in _warehouses)
+                    {
+                        <option value="@wh.Id">@wh.Name (@wh.Code)</option>
+                    }
+                </select>
+            </div>
+        }
+
+        <!-- Grouped Navigation matching ApexWMS screenshots -->
+        <nav class="p-2.5 space-y-4 overflow-y-auto flex-1" style="scrollbar-width: thin;" aria-label="Main Navigation">
+            <div>
+                @if (!IsCollapsedEffective)
+                {
+                    <div class="px-3 mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Overview</div>
+                }
+                <NavLink href="" Match="NavLinkMatch.All" @onclick="HandleNavigateAsync"
+                         class="@NavItemClass("/")">
+                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" />
+                    </svg>
+                    @if (!IsCollapsedEffective) { <span class="flex-1 truncate">Dashboard</span> }
+                </NavLink>
+            </div>
+
+            @if (AuthSession.HasPermission("user:view") || AuthSession.HasPermission("role:view"))
+            {
+                <div>
+                    @if (!IsCollapsedEffective)
+                    {
+                        <div class="px-3 mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">System</div>
+                    }
+                    <div class="space-y-0.5">
+                        @if (AuthSession.HasPermission("user:view"))
+                        {
+                            <NavLink href="admin/users" Match="NavLinkMatch.Prefix" @onclick="HandleNavigateAsync" class="@NavItemClass("/admin/users")">
+                                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z" />
+                                </svg>
+                                @if (!IsCollapsedEffective)
+                                {
+                                    <span class="flex-1 truncate">Users</span>
+                                }
+                            </NavLink>
+                        }
+                        @if (AuthSession.HasPermission("role:view"))
+                        {
+                            <NavLink href="admin/roles" Match="NavLinkMatch.Prefix" @onclick="HandleNavigateAsync" class="@NavItemClass("/admin/roles")">
+                                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+                                </svg>
+                                @if (!IsCollapsedEffective)
+                                {
+                                    <span class="flex-1 truncate">User Roles</span>
+                                }
+                            </NavLink>
+                        }
+                    </div>
+                </div>
+            }
+
+            <div>
+                @if (!IsCollapsedEffective)
+                {
+                    <div class="px-3 mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Operations</div>
+                }
+                <div class="space-y-0.5">
+                    <NavLink href="warehouses" Match="NavLinkMatch.Prefix" @onclick="HandleNavigateAsync" class="@NavItemClass("/warehouses")">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 21h19.5m-18-18v18m10.5-18v18m6-13.5V21M6.75 6.75h.75m-.75 3h.75m-.75 3h.75m3-6h.75m-.75 3h.75m-.75 3h.75" />
+                        </svg>
+                        @if (!IsCollapsedEffective)
+                        {
+                            <span class="flex-1 truncate">Warehouses</span>
+                            <span class="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 tabular-nums">@_warehouses.Count</span>
+                        }
+                    </NavLink>
+
+                    <NavLink href="zones" Match="NavLinkMatch.Prefix" @onclick="HandleNavigateAsync" class="@NavItemClass("/zones")">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 6.75V15m6-6v8.25m.503 3.498l4.875-2.437c.381-.19.622-.58.622-1.006V4.82c0-.836-.88-1.38-1.628-1.006l-3.869 1.934c-.317.159-.69.159-1.006 0L9.503 3.252a1.125 1.125 0 00-1.006 0L3.622 5.689C3.24 5.88 3 6.27 3 6.695V19.18c0 .836.88 1.38 1.628 1.006l3.869-1.934c.317-.159.69-.159 1.006 0l4.994 2.497c.317.158.69.158 1.006 0z" />
+                        </svg>
+                        @if (!IsCollapsedEffective)
+                        {
+                            <span class="flex-1 truncate">Zones Directory</span>
+                            @if (_zonesCount > 0)
+                            {
+                                <span class="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 tabular-nums">@_zonesCount</span>
+                            }
+                        }
+                    </NavLink>
+
+                    <NavLink href="locations" Match="NavLinkMatch.Prefix" @onclick="HandleNavigateAsync" class="@NavItemClass("/locations")">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z" />
+                        </svg>
+                        @if (!IsCollapsedEffective) { <span class="flex-1 truncate">Locations &amp; Bin Map</span> }
+                    </NavLink>
+
+                    <NavLink href="inventory/balances" Match="NavLinkMatch.Prefix" @onclick="HandleNavigateAsync" class="@NavItemClass("/inventory/balances")">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 7.5l-9-5.25L3 7.5m18 0l-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" />
+                        </svg>
+                        @if (!IsCollapsedEffective) { <span class="flex-1 truncate">Inventory &amp; Stock</span> }
+                    </NavLink>
+
+                    <NavLink href="inventory/movements" Match="NavLinkMatch.Prefix" @onclick="HandleNavigateAsync" class="@NavItemClass("/inventory/movements")">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
+                        </svg>
+                        @if (!IsCollapsedEffective) { <span class="flex-1 truncate">Movements &amp; FEFO</span> }
+                    </NavLink>
+                </div>
+            </div>
+
+            <div>
+                @if (!IsCollapsedEffective)
+                {
+                    <div class="px-3 mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Catalog &amp; Partners</div>
+                }
+                <div class="space-y-0.5">
+                    <NavLink href="products" Match="NavLinkMatch.Prefix" @onclick="HandleNavigateAsync" class="@NavItemClass("/products")">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z" />
+                        </svg>
+                        @if (!IsCollapsedEffective) { <span class="flex-1 truncate">Products &amp; SKUs</span> }
+                    </NavLink>
+
+                    <NavLink href="categories" Match="NavLinkMatch.Prefix" @onclick="HandleNavigateAsync" class="@NavItemClass("/categories")">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z" />
+                        </svg>
+                        @if (!IsCollapsedEffective) { <span class="flex-1 truncate">Product Categories</span> }
+                    </NavLink>
+
+                    <NavLink href="uoms" Match="NavLinkMatch.Prefix" @onclick="HandleNavigateAsync" class="@NavItemClass("/uoms")">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v17.25m0 0c-1.472 0-2.882.265-4.185.75M12 20.25c1.472 0 2.882.265 4.185.75M18.75 4.97A48.416 48.416 0 0012 4.5c-2.291 0-4.545.16-6.75.47m13.5 0c1.01.143 2.01.317 3 .52m-3-.52l2.62 10.726c.122.499-.106 1.028-.589 1.202a5.988 5.988 0 01-2.031.352 5.988 5.988 0 01-2.031-.352c-.483-.174-.711-.703-.59-1.202L18.75 4.971zm-16.5.52c.99-.203 1.99-.377 3-.52m0 0l2.62 10.726c.122.499-.106 1.028-.589 1.202a5.989 5.989 0 01-2.031.352 5.989 5.989 0 01-2.031-.352c-.483-.174-.711-.703-.59-1.202L5.25 4.971z" />
+                        </svg>
+                        @if (!IsCollapsedEffective) { <span class="flex-1 truncate">Units of Measure</span> }
+                    </NavLink>
+
+                    <NavLink href="suppliers" Match="NavLinkMatch.Prefix" @onclick="HandleNavigateAsync" class="@NavItemClass("/suppliers")">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 18.75a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h6m-9 0H3.375a1.125 1.125 0 01-1.125-1.125V14.25m17.25 4.5a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h1.125c.621 0 1.129-.504 1.09-1.124a17.902 17.902 0 00-3.213-9.193 2.056 2.056 0 00-1.58-.86H14.25M16.5 18.75h-2.25m0-11.177v-.958c0-.568-.422-1.048-.987-1.106a48.554 48.554 0 00-10.026 0 1.106 1.106 0 00-.987 1.106v7.635m12-6.677v6.677m0 4.5v-4.5m0 0h-12" />
+                        </svg>
+                        @if (!IsCollapsedEffective) { <span class="flex-1 truncate">Suppliers</span> }
+                    </NavLink>
+
+                    <NavLink href="customers" Match="NavLinkMatch.Prefix" @onclick="HandleNavigateAsync" class="@NavItemClass("/customers")">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M18 18.72a9.094 9.094 0 003.741-.479 3 3 0 00-4.682-2.72m.94 3.198l.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0112 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 016 18.719m12 0a5.971 5.971 0 00-.941-3.197m0 0A5.995 5.995 0 0012 12.75a5.995 5.995 0 00-5.058 2.772m0 0a3 3 0 00-4.681 2.72 8.986 8.986 0 003.74.477m.94-3.197a5.971 5.971 0 00-.94 3.197M15 6.75a3 3 0 11-6 0 3 3 0 016 0zm6 3a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0zm-13.5 0a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0z" />
+                        </svg>
+                        @if (!IsCollapsedEffective) { <span class="flex-1 truncate">Customers</span> }
+                    </NavLink>
+                </div>
+            </div>
+
+            <div>
+                @if (!IsCollapsedEffective)
+                {
+                    <div class="px-3 mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Inbound</div>
+                }
+                <div class="space-y-0.5">
+                    <NavLink href="inbound/purchase-orders" Match="NavLinkMatch.Prefix" @onclick="HandleNavigateAsync" class="@NavItemClass("/inbound/purchase-orders")">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25z" />
+                        </svg>
+                        @if (!IsCollapsedEffective) { <span class="flex-1 truncate">Purchase Orders</span> }
+                    </NavLink>
+
+                    <NavLink href="inbound/goods-receipts" Match="NavLinkMatch.Prefix" @onclick="HandleNavigateAsync" class="@NavItemClass("/inbound/goods-receipts")">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        @if (!IsCollapsedEffective) { <span class="flex-1 truncate">Goods Receipts (GRN)</span> }
+                    </NavLink>
+                </div>
+            </div>
+
+
+        </nav>
+    </div>
+
+    <!-- Sidebar Footer User Badge -->
+    <div class="p-3 border-t border-slate-200/80 dark:border-slate-800/80">
+        <SidebarUserProfile IsCollapsedEffective="IsCollapsedEffective"
+                            OnOpenProfile="OpenProfileAsync"
+                            OnSignOut="OpenLogoutConfirm" />
+    </div>
+</aside>
+
+@if (_confirmLogoutOpen)
+{
+    <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-xs"
+         role="dialog"
+         aria-modal="true"
+         aria-labelledby="logout-dialog-title"
+         @onclick="CloseLogoutConfirm">
+        <div class="w-full max-w-sm bg-white dark:bg-[#141824] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-4 overscroll-contain"
+             @onclick:stopPropagation="true">
+            <div class="flex items-start gap-3">
+                <div class="w-9 h-9 rounded-xl bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+                    <svg class="w-5 h-5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15M12 9l-3 3m0 0l3 3m-3-3h12.75" />
+                    </svg>
+                </div>
+                <div>
+                    <h2 id="logout-dialog-title" class="text-sm font-bold text-slate-900 dark:text-slate-50">Sign out of ApexWMS?</h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                        You are signed in as <span class="font-semibold text-slate-700 dark:text-slate-200">@(AuthSession.User?.FullName ?? AuthSession.User?.Username ?? "User")</span>. Any unsaved drawer changes will be discarded.
+                    </p>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-end gap-2 pt-2">
+                <button type="button"
+                        disabled="@_signingOut"
+                        class="px-3.5 py-1.5 rounded-lg bg-white dark:bg-[#0f1320] border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                        @onclick="CloseLogoutConfirm">
+                    Cancel
+                </button>
+                <button type="button"
+                        disabled="@_signingOut"
+                        class="px-4 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 disabled:opacity-60 text-white text-xs font-semibold shadow-xs cursor-pointer"
+                        @onclick="ConfirmSignOutAsync">
+                    @(_signingOut ? "Signing out…" : "Sign Out")
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private IReadOnlyList<WarehouseResponse> _warehouses = [];
+    private int _zonesCount;
+    private bool _warehousesLoaded;
+    private bool _confirmLogoutOpen;
+    private bool _signingOut;
+
+    private bool IsCollapsedEffective => SidebarState.IsCollapsed && !SidebarState.IsMobileOpen;
+
+    protected override void OnInitialized()
+    {
+        AuthSession.OnChange += HandleStateChanged;
+        SidebarState.OnChange += HandleStateChanged;
+        Nav.LocationChanged += OnLocationChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (AuthSession.IsAuthenticated && !_warehousesLoaded)
+        {
+            _warehousesLoaded = true;
+            await MasterData.EnsureLoadedAsync();
+            _warehouses = MasterData.Warehouses;
+            _zonesCount = MasterData.AllZones.Count;
+            StateHasChanged();
+        }
+    }
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+        => InvokeAsync(StateHasChanged);
+
+    private void HandleStateChanged() => InvokeAsync(StateHasChanged);
+
+    private string NavItemClass(string route)
+    {
+        var current = "/" + Nav.ToBaseRelativePath(Nav.Uri).Trim('/');
+        var active = route == "/" ? current == "/" : current.StartsWith(route, StringComparison.OrdinalIgnoreCase);
+        var layout = IsCollapsedEffective ? "justify-center p-2" : "px-3 py-2";
+        var tone = active
+            ? "bg-indigo-50/90 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 ring-1 ring-inset ring-indigo-500/20"
+            : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800/60";
+        return $"w-full flex items-center gap-2.5 {layout} rounded-lg text-[13px] font-medium transition-colors {tone}";
+    }
+
+    private void OnWarehouseChanged(ChangeEventArgs e)
+    {
+        int? id = int.TryParse(e.Value?.ToString(), out var parsed) ? parsed : null;
+        SidebarState.SetSelectedWarehouse(id);
+    }
+
+    private async Task ToggleCollapseAsync() => await SidebarState.ToggleCollapsedAsync();
+
+    private async Task HandleNavigateAsync()
+    {
+        SidebarState.CloseAllPopovers();
+        await SidebarState.CloseMobileAsync();
+    }
+
+    private async Task OpenProfileAsync()
+    {
+        SidebarState.CloseAllPopovers();
+        await SidebarState.CloseMobileAsync();
+        Nav.NavigateTo("/profile");
+    }
+
+    private void OpenLogoutConfirm() => _confirmLogoutOpen = true;
+
+    private void CloseLogoutConfirm()
+    {
+        if (_signingOut) return;
+        _confirmLogoutOpen = false;
+    }
+
+    private async Task ConfirmSignOutAsync()
+    {
+        _signingOut = true;
+        try
+        {
+            await AuthApi.LogoutAsync(AuthSession.RefreshToken);
+            MasterData.Clear();
+            await AuthSession.ClearSessionAsync();
+            _confirmLogoutOpen = false;
+            Nav.NavigateTo("/login", replace: true);
+        }
+        finally
+        {
+            _signingOut = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        AuthSession.OnChange -= HandleStateChanged;
+        SidebarState.OnChange -= HandleStateChanged;
+        Nav.LocationChanged -= OnLocationChanged;
+    }
+}

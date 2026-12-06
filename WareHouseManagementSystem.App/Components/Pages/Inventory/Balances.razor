@@ -1,0 +1,340 @@
+@page "/inventory/balances"
+@using Microsoft.JSInterop
+@using WarehouseManagementSystem.Api.Features.Inventory
+@using WarehouseManagementSystem.Api.Features.MasterData
+@using WarehouseManagementSystem.Api.Features.Warehouse
+@using WareHouseManagementSystem.App.Components.UI
+@using WareHouseManagementSystem.App.Services
+@inject WmsApiClient WmsApi
+@inject MasterDataCacheService MasterData
+@inject AuthSessionService AuthSession
+@inject SidebarStateService SidebarState
+@inject ToastService Toast
+@inject IJSRuntime JS
+
+<PageTitle>Inventory &amp; Stock · ApexWMS</PageTitle>
+
+<div class="space-y-5">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50">Inventory &amp; Stock</h1>
+            <p class="text-[13px] text-slate-500 dark:text-slate-400 mt-0.5">
+                Real-time SKU tracking, bin mapping, stock levels, and inventory adjustments across all active zones.
+            </p>
+        </div>
+
+        <div class="flex items-center gap-2.5">
+            <button type="button"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-[#141824] border border-slate-200 dark:border-slate-700/80 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                    @onclick="ExportCsvAsync">
+                <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                </svg>
+                <span>Export CSV</span>
+            </button>
+
+            <button type="button"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                    @onclick="LoadAsync">
+                <span>Refresh Stock</span>
+            </button>
+        </div>
+    </div>
+
+    @{
+        var totalOnHand = _rows.Sum(r => r.QtyOnHand);
+        var totalAvail = _rows.Sum(r => r.QtyAvailable);
+        var totalReserved = _rows.Sum(r => r.QtyReserved);
+        var lowCount = _rows.Count(r => r.Status == "Low Stock");
+        var outCount = _rows.Count(r => r.Status == "Out of Stock");
+        var inStockPct = _rows.Count > 0 ? Math.Round((_rows.Count(r => r.Status == "In Stock") * 100.0) / _rows.Count, 1) : 100.0;
+    }
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="bg-white dark:bg-[#141824] rounded-xl border border-slate-200/80 dark:border-slate-800/80 p-5 shadow-hairline">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Total SKUs</span>
+                <div class="w-7 h-7 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 7.5l-9-5.25L3 7.5m18 0l-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" />
+                    </svg>
+                </div>
+            </div>
+            <div class="mt-2 text-2xl sm:text-[28px] font-bold tracking-tight tabular-nums text-slate-900 dark:text-slate-50">@_totalSkus.ToString("#,##0")</div>
+            <div class="mt-2">
+                <span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">@_rows.Count active rows</span>
+            </div>
+            <p class="mt-2.5 text-[11px] text-slate-400">@_categories.Count Categories • @_warehouses.Count Warehouses</p>
+        </div>
+
+        <div class="bg-white dark:bg-[#141824] rounded-xl border border-slate-200/80 dark:border-slate-800/80 p-5 shadow-hairline">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-medium text-slate-500 dark:text-slate-400">In-Stock Units</span>
+                <div class="w-7 h-7 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 21h19.5m-18-18v18m10.5-18v18m6-13.5V21" />
+                    </svg>
+                </div>
+            </div>
+            <div class="mt-2 text-2xl sm:text-[28px] font-bold tracking-tight tabular-nums text-slate-900 dark:text-slate-50">@totalOnHand.ToString("#,##0")</div>
+            <div class="mt-2">
+                <span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">@inStockPct.ToString("0.0")% in stock</span>
+            </div>
+            <p class="mt-2.5 text-[11px] text-slate-400">@totalAvail.ToString("#,##0") available • @totalReserved.ToString("#,##0") reserved</p>
+        </div>
+
+        <div class="bg-white dark:bg-[#141824] rounded-xl border border-slate-200/80 dark:border-slate-800/80 p-5 shadow-hairline">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Low / Out of Stock Alerts</span>
+                <div class="w-7 h-7 rounded-lg bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+                    </svg>
+                </div>
+            </div>
+            <div class="mt-2 text-2xl sm:text-[28px] font-bold tracking-tight tabular-nums text-slate-900 dark:text-slate-50">@(lowCount + outCount)</div>
+            <div class="mt-2">
+                <span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/15 text-amber-600 dark:text-amber-400">⚠ @lowCount Low • @outCount Out of Stock</span>
+            </div>
+            <p class="mt-2.5 text-[11px] text-slate-400">Reorder threshold reached</p>
+        </div>
+    </section>
+
+    <section class="bg-white dark:bg-[#141824] rounded-xl border border-slate-200/80 dark:border-slate-800/80 shadow-hairline overflow-hidden">
+        <div class="p-4 border-b border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-2.5">
+            <div class="flex flex-wrap items-center gap-2 flex-1">
+                <div class="relative min-w-[220px] flex-1 max-w-xs">
+                    <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+                    </svg>
+                    <input type="text"
+                           class="w-full pl-9 pr-3 py-1.5 rounded-lg bg-white dark:bg-[#0f1320] border border-slate-200 dark:border-slate-700/80 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
+                           placeholder="Search SKUs, products, or bins..."
+                           @bind="_search"
+                           @bind:event="oninput"
+                           @bind:after="() => _page = 1" />
+                </div>
+
+                <select class="px-3 py-1.5 rounded-lg bg-white dark:bg-[#0f1320] border border-slate-200 dark:border-slate-700/80 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
+                        @bind="_statusFilter"
+                        @bind:after="() => _page = 1">
+                    <option value="">Status: All</option>
+                    <option value="In Stock">Status: In Stock</option>
+                    <option value="Low Stock">Status: Low Stock</option>
+                    <option value="Out of Stock">Status: Out of Stock</option>
+                </select>
+
+                <select class="px-3 py-1.5 rounded-lg bg-white dark:bg-[#0f1320] border border-slate-200 dark:border-slate-700/80 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
+                        @bind="_categoryFilter"
+                        @bind:after="() => _page = 1">
+                    <option value="">Category: All</option>
+                    @foreach (var cat in _categories)
+                    {
+                        <option value="@cat.Name">Category: @cat.Name</option>
+                    }
+                </select>
+
+                <select class="px-3 py-1.5 rounded-lg bg-white dark:bg-[#0f1320] border border-slate-200 dark:border-slate-700/80 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
+                        @bind="_sortBy">
+                    <option value="sku">Sort: SKU Code</option>
+                    <option value="qty">Sort: Qty On Hand</option>
+                    <option value="name">Sort: Product Name</option>
+                </select>
+            </div>
+
+            <span class="text-xs text-slate-500 dark:text-slate-400 tabular-nums">Showing @FilteredRows.Count records</span>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="sh-table">
+                <thead>
+                    <tr>
+                        <th class="w-14">Sr.</th>
+                        <th>SKU Code</th>
+                        <th>Product Name</th>
+                        <th>Category</th>
+                        <th>Assigned Bin</th>
+                        <th class="text-right">Qty On Hand</th>
+                        <th class="text-right">Reorder Level</th>
+                        <th>Stock Status</th>
+                        <th class="text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (_loading)
+                    {
+                        @for (var i = 0; i < 5; i++)
+                        {
+                            <tr class="animate-pulse">
+                                <td colspan="9"><div class="h-4 bg-slate-100 dark:bg-slate-800 rounded w-full"></div></td>
+                            </tr>
+                        }
+                    }
+                    else if (PagedRows.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="9" class="py-12 text-center">
+                                <p class="text-xs font-medium text-slate-600 dark:text-slate-300">No stock records found.</p>
+                                <button type="button" class="mt-3 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer" @onclick="LoadAsync">Refresh Stock</button>
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @for (var idx = 0; idx < PagedRows.Count; idx++)
+                        {
+                            var row = PagedRows[idx];
+                            var sr = ((SafePage - 1) * PageSize) + idx + 1;
+                            <tr>
+                                <td class="font-mono text-xs text-slate-500 tabular-nums">@sr</td>
+                                <td class="font-mono font-semibold text-xs text-slate-800 dark:text-slate-200 whitespace-nowrap">@row.Sku</td>
+                                <td class="font-medium text-slate-900 dark:text-slate-100">@row.ProductName</td>
+                                <td class="text-slate-600 dark:text-slate-300">@row.CategoryName</td>
+                                <td class="text-slate-600 dark:text-slate-300 whitespace-nowrap">@row.BinLabel</td>
+                                <td class="text-right font-semibold tabular-nums text-slate-900 dark:text-slate-100">@row.QtyOnHand.ToString("#,##0")</td>
+                                <td class="text-right tabular-nums text-slate-500">@row.ReorderLevel.ToString("#,##0")</td>
+                                <td>
+                                    @if (row.Status == "In Stock")
+                                    {
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-500/20">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>In Stock
+                                        </span>
+                                    }
+                                    else if (row.Status == "Low Stock")
+                                    {
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-200/80 dark:border-amber-500/20">
+                                            ⚠ Low Stock
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-200/80 dark:border-rose-500/20">
+                                            ✕ Out of Stock
+                                        </span>
+                                    }
+                                </td>
+                                <td class="text-right">
+                                    <RowActionButtons DetailUrl="@($"/products/{row.ProductId}")"
+                                                      EditUrl="@($"/products/{row.ProductId}/edit")"
+                                                      DeleteUrl="@($"/products/{row.ProductId}/delete")"
+                                                      CanRead="@AuthSession.HasPermission("inventory:view")"
+                                                      CanEdit="@AuthSession.HasPermission("product:manage")"
+                                                      CanDelete="@AuthSession.HasPermission("product:manage")" />
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <PaginationBar CurrentPage="@SafePage"
+                       TotalCount="@FilteredRows.Count"
+                       PageSize="@PageSize"
+                       OnPageChanged="p => _page = p" />
+    </section>
+</div>
+
+@code {
+    private const int PageSize = 5;
+    private int SafePage => Math.Clamp(_page, 1, TotalPages);
+    private bool _loading = true;
+    private int _totalSkus;
+    private string _search = string.Empty;
+    private string _statusFilter = string.Empty;
+    private string _categoryFilter = string.Empty;
+    private string _sortBy = "sku";
+    private int _page = 1;
+
+    private IReadOnlyList<WarehouseResponse> _warehouses = [];
+    private IReadOnlyList<CategoryResponse> _categories = [];
+    private List<StockRow> _rows = [];
+
+    private List<StockRow> FilteredRows
+    {
+        get
+        {
+            var q = _rows.Where(r =>
+                (string.IsNullOrWhiteSpace(_search) ||
+                 r.Sku.Contains(_search, StringComparison.OrdinalIgnoreCase) ||
+                 r.ProductName.Contains(_search, StringComparison.OrdinalIgnoreCase) ||
+                 r.BinLabel.Contains(_search, StringComparison.OrdinalIgnoreCase)) &&
+                (string.IsNullOrWhiteSpace(_statusFilter) || r.Status == _statusFilter) &&
+                (string.IsNullOrWhiteSpace(_categoryFilter) || r.CategoryName == _categoryFilter));
+
+            q = _sortBy switch
+            {
+                "qty" => q.OrderByDescending(r => r.QtyOnHand),
+                "name" => q.OrderBy(r => r.ProductName),
+                _ => q.OrderBy(r => r.Sku)
+            };
+            return q.ToList();
+        }
+    }
+
+    private int TotalPages => Math.Max(1, (int)Math.Ceiling(FilteredRows.Count / (double)PageSize));
+    private List<StockRow> PagedRows => FilteredRows.Skip((_page - 1) * PageSize).Take(PageSize).ToList();
+
+    protected override async Task OnInitializedAsync() => await LoadAsync(false);
+
+    private Task LoadAsync() => LoadAsync(true);
+
+    private async Task LoadAsync(bool forceRefresh)
+    {
+        _loading = true;
+        await MasterData.EnsureLoadedAsync(forceRefresh);
+        _warehouses = MasterData.Warehouses;
+        _categories = MasterData.Categories;
+        var catMap = _categories.ToDictionary(c => c.Id, c => c.Name);
+        _totalSkus = MasterData.ProductTotalCount;
+        var prodMap = MasterData.Products.ToDictionary(p => p.Id);
+        var locMap = MasterData.AllLocations.ToDictionary(l => l.Id, l => l.Code);
+
+        var balRes = await WmsApi.GetBalancesAsync(SidebarState.SelectedWarehouseId, 200);
+        if (balRes.IsSuccess && balRes.Data is not null)
+        {
+            _rows = balRes.Data.Items.Select(b =>
+            {
+                var p = prodMap.GetValueOrDefault(b.ProductId);
+                var reorder = p?.ReorderLevel ?? 50m;
+                var status = b.QtyOnHand <= 0 ? "Out of Stock" : b.QtyOnHand <= reorder ? "Low Stock" : "In Stock";
+                var catName = p?.CategoryId is { } cid ? catMap.GetValueOrDefault(cid, "General") : "General";
+                var bin = locMap.GetValueOrDefault(b.LocationId, $"Loc #{b.LocationId}");
+                return new StockRow(
+                    b.ProductId,
+                    p?.Sku ?? $"SKU-{b.ProductId:0000}",
+                    p?.Name ?? $"Product #{b.ProductId}",
+                    catName,
+                    bin,
+                    b.QtyOnHand,
+                    b.QtyReserved,
+                    b.QtyAvailable,
+                    reorder,
+                    status);
+            }).ToList();
+        }
+        _loading = false;
+    }
+
+    private async Task ExportCsvAsync()
+    {
+        var sb = new System.Text.StringBuilder("SKU,Product,Category,Bin,OnHand,ReorderLevel,Status\n");
+        foreach (var r in FilteredRows)
+        {
+            sb.AppendLine($"\"{r.Sku}\",\"{r.ProductName}\",\"{r.CategoryName}\",\"{r.BinLabel}\",{r.QtyOnHand},{r.ReorderLevel},\"{r.Status}\"");
+        }
+        await JS.InvokeVoidAsync("wmsSidebar.downloadCsv", "inventory-stock.csv", sb.ToString());
+        Toast.Show("Exported inventory stock to CSV.");
+    }
+
+    private sealed record StockRow(
+        int ProductId,
+        string Sku,
+        string ProductName,
+        string CategoryName,
+        string BinLabel,
+        decimal QtyOnHand,
+        decimal QtyReserved,
+        decimal QtyAvailable,
+        decimal ReorderLevel,
+        string Status);
+}

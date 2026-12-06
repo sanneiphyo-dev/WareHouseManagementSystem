@@ -1,0 +1,176 @@
+@page "/inbound/purchase-orders"
+@using WarehouseManagementSystem.Api.Features.Inbound
+@using WarehouseManagementSystem.Api.Features.MasterData
+@using WarehouseManagementSystem.Api.Features.Warehouse
+@using WareHouseManagementSystem.App.Components.UI
+@using WareHouseManagementSystem.App.Services
+@inject WmsApiClient WmsApi
+@inject MasterDataCacheService MasterData
+@inject AuthSessionService AuthSession
+@inject SidebarStateService SidebarState
+@inject ToastService Toast
+@inject NavigationManager Nav
+
+<PageTitle>Purchase Orders · KargoCore</PageTitle>
+
+<div class="space-y-5">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50">Purchase Orders</h1>
+            <p class="text-[13px] text-slate-500 dark:text-slate-400 mt-0.5">
+                Draft, approve, and track inbound supplier purchase orders before receiving.
+            </p>
+        </div>
+
+        <button type="button"
+                disabled="@(!AuthSession.HasPermission("po:create"))"
+                class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-50 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                @onclick='() => Nav.NavigateTo("/inbound/purchase-orders/create")'>
+            <span>+ New Purchase Order</span>
+        </button>
+    </div>
+
+    <section class="bg-white dark:bg-[#141824] rounded-xl border border-slate-200/80 dark:border-slate-800/80 shadow-hairline overflow-hidden">
+        <div class="p-4 border-b border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-2.5">
+            <select aria-label="Filter PO status"
+                    class="px-3 py-1.5 rounded-lg bg-white dark:bg-[#0f1320] border border-slate-200 dark:border-slate-700/80 text-xs font-medium text-slate-700 dark:text-slate-200"
+                    @bind="_statusFilter"
+                    @bind:after="LoadAsync">
+                <option value="">Status: All</option>
+                <option value="1">Draft</option>
+                <option value="2">Approved</option>
+                <option value="3">Partial</option>
+                <option value="4">Completed</option>
+                <option value="5">Cancelled</option>
+            </select>
+            <span class="text-xs text-slate-500 dark:text-slate-400 tabular-nums">@_orders.Count orders</span>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="sh-table">
+                <thead>
+                    <tr>
+                        <th class="w-14">Sr.</th>
+                        <th>PO Number</th>
+                        <th>Supplier</th>
+                        <th>Warehouse</th>
+                        <th>Expected Date</th>
+                        <th>Items</th>
+                        <th>Status</th>
+                        <th class="text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (_loading)
+                    {
+                        @for (var i = 0; i < 5; i++)
+                        {
+                            <tr class="animate-pulse"><td colspan="8"><div class="h-4 bg-slate-100 dark:bg-slate-800 rounded w-full"></div></td></tr>
+                        }
+                    }
+                    else if (PagedOrders.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="8" class="py-12 text-center text-xs text-slate-500">No purchase orders found.</td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @for (var idx = 0; idx < PagedOrders.Count; idx++)
+                        {
+                            var po = PagedOrders[idx];
+                            var sr = ((SafePage - 1) * PageSize) + idx + 1;
+                            var supName = MasterData.Suppliers.FirstOrDefault(s => s.Id == po.SupplierId)?.Name ?? $"Supplier #{po.SupplierId}";
+                            var whName = MasterData.Warehouses.FirstOrDefault(w => w.Id == po.WarehouseId)?.Name ?? $"WH #{po.WarehouseId}";
+                            <tr>
+                                <td class="font-mono text-xs text-slate-500 tabular-nums">@sr</td>
+                                <td class="font-mono font-semibold text-xs text-slate-800 dark:text-slate-200 whitespace-nowrap">@po.PoNumber</td>
+                                <td class="font-medium text-slate-900 dark:text-slate-100">@supName</td>
+                                <td class="text-xs text-slate-600 dark:text-slate-300">@whName</td>
+                                <td class="text-xs text-slate-500 tabular-nums">@(po.ExpectedDate?.ToString("yyyy-MM-dd") ?? "—")</td>
+                                <td class="text-xs tabular-nums">@po.Items.Count lines (@po.Items.Sum(i => i.OrderedQty).ToString("#,##0"))</td>
+                                <td><ShadcnBadge Variant="@GetStatusVariant(po.Status)">@GetStatusLabel(po.Status)</ShadcnBadge></td>
+                                <td class="text-right">
+                                    <div class="inline-flex items-center justify-end gap-1.5">
+                                        @if (po.Status == (int)EnumPurchaseOrderStatus.Draft && AuthSession.HasPermission("po:approve"))
+                                        {
+                                            <button type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium cursor-pointer" @onclick="() => ApproveAsync(po.Id)">Approve</button>
+                                        }
+                                        @if (po.Status is (int)EnumPurchaseOrderStatus.Draft or (int)EnumPurchaseOrderStatus.Approved && AuthSession.HasPermission("po:cancel"))
+                                        {
+                                            <button type="button" class="px-2.5 py-1 rounded-lg border border-rose-200 dark:border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs font-medium hover:bg-rose-50 dark:hover:bg-rose-500/10 cursor-pointer" @onclick="() => CancelAsync(po.Id)">Cancel</button>
+                                        }
+                                        <RowActionButtons DetailUrl="@($"/inbound/purchase-orders/{po.Id}")"
+                                                          EditUrl="@($"/inbound/purchase-orders/{po.Id}/edit")"
+                                                          DeleteUrl="@($"/inbound/purchase-orders/{po.Id}/delete")"
+                                                          CanRead="@AuthSession.HasPermission("po:view")"
+                                                          CanEdit="@AuthSession.HasPermission("po:create")"
+                                                          CanDelete="@AuthSession.HasPermission("po:cancel")" />
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <PaginationBar CurrentPage="@SafePage"
+                       TotalCount="@_orders.Count"
+                       PageSize="@PageSize"
+                       OnPageChanged="p => _page = p" />
+    </section>
+</div>
+
+@code {
+    private const int PageSize = 5;
+    private int _page = 1;
+    private IReadOnlyList<PurchaseOrderResponse> _orders = [];
+    private string _statusFilter = string.Empty;
+    private bool _loading = true;
+
+    private int TotalPages => Math.Max(1, (int)Math.Ceiling(_orders.Count / (double)PageSize));
+    private int SafePage => Math.Clamp(_page, 1, TotalPages);
+    private List<PurchaseOrderResponse> PagedOrders => _orders.Skip((SafePage - 1) * PageSize).Take(PageSize).ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await MasterData.EnsureLoadedAsync();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _page = 1;
+        int? status = int.TryParse(_statusFilter, out var s) ? s : null;
+        var res = await WmsApi.GetPurchaseOrdersAsync(SidebarState.SelectedWarehouseId, status);
+        if (res.IsSuccess && res.Data is not null) _orders = res.Data.Items;
+        _loading = false;
+    }
+
+    private async Task ApproveAsync(int id)
+    {
+        var res = await WmsApi.ApprovePurchaseOrderAsync(id);
+        Toast.Show(res.IsSuccess ? "Purchase Order approved." : res.Message, res.IsSuccess ? "success" : "error");
+        if (res.IsSuccess) await LoadAsync();
+    }
+
+    private async Task CancelAsync(int id)
+    {
+        var res = await WmsApi.CancelPurchaseOrderAsync(id);
+        Toast.Show(res.IsSuccess ? "Purchase Order cancelled." : res.Message, res.IsSuccess ? "success" : "error");
+        if (res.IsSuccess) await LoadAsync();
+    }
+
+    private static string GetStatusLabel(int status) => ((EnumPurchaseOrderStatus)status).ToString();
+
+    private static string GetStatusVariant(int status) => (EnumPurchaseOrderStatus)status switch
+    {
+        EnumPurchaseOrderStatus.Approved => "info",
+        EnumPurchaseOrderStatus.Partial => "warning",
+        EnumPurchaseOrderStatus.Completed => "success",
+        EnumPurchaseOrderStatus.Cancelled => "danger",
+        _ => "neutral"
+    };
+}

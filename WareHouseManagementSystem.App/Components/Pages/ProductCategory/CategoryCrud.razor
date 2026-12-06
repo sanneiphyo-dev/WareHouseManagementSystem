@@ -1,0 +1,200 @@
+@page "/categories/{Id:int}"
+@page "/categories/{Id:int}/edit"
+@page "/categories/{Id:int}/delete"
+@using System.ComponentModel.DataAnnotations
+@using WarehouseManagementSystem.Api.Features.MasterData
+@using WareHouseManagementSystem.App.Services
+@inject WmsApiClient WmsApi
+@inject MasterDataCacheService MasterData
+@inject AuthSessionService AuthSession
+@inject ToastService Toast
+@inject NavigationManager Nav
+
+<PageTitle>@PageHeading · ApexWMS</PageTitle>
+
+<EntityCardShell PageTitle="@PageHeading"
+                 Subtitle="@PageSubtitle"
+                 IsLoading="@_loading"
+                 NotFound="@(_item is null)"
+                 NotFoundMessage="Category not found."
+                 BackUrl="/categories"
+                 AvatarText="CT"
+                 EntityTitle="@(_item?.Name ?? "")"
+                 EntitySubtitle="Product Category"
+                 StatusLabel="Active">
+    <BodyContent>
+        @if (Mode == "detail" && _item is not null)
+        {
+            var parentName = _item.ParentId.HasValue
+                ? MasterData.Categories.FirstOrDefault(c => c.Id == _item.ParentId.Value)?.Name ?? $"Category #{_item.ParentId}"
+                : null;
+            var prodCount = MasterData.Products.Count(p => p.CategoryId == Id);
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <DetailInfoTile Label="Parent Category" Value="@parentName" EmptyText="Top-Level" Icon="layers" />
+                <DetailInfoTile Label="Assigned Products" Value="@($"{prodCount} products")" Icon="box" />
+            </div>
+        }
+        else if (Mode == "edit" && _item is not null)
+        {
+            <EditForm id="cat-edit-form" Model="_form" OnValidSubmit="SaveAsync" class="space-y-5">
+                <DataAnnotationsValidator />
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-[1.15rem]">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Category Name <span class="text-[#E11D48]">*</span></label>
+                        <InputText @bind-Value="_form.Name"
+                                   class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#4F46E5] focus:ring-[3px] focus:ring-[#4F46E5]/12 focus:outline-none" />
+                        <ValidationMessage For="() => _form.Name" class="text-xs text-[#E11D48] mt-1" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Parent Category</label>
+                        <select @bind="_form.ParentIdStr"
+                                class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#4F46E5] focus:ring-[3px] focus:ring-[#4F46E5]/12 focus:outline-none">
+                            <option value="">-- Top-Level --</option>
+                            @foreach (var c in MasterData.Categories.Where(x => x.Id != Id))
+                            {
+                                <option value="@c.Id">@c.Name</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(_error))
+                {
+                    <div class="p-3 rounded-lg bg-[#FFE4E6] dark:bg-rose-500/10 text-xs font-medium text-[#BE123C] dark:text-rose-400">@_error</div>
+                }
+            </EditForm>
+        }
+        else if (_item is not null)
+        {
+            <div class="p-4 rounded-[10px] bg-[#FFE4E6]/70 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-xs text-[#BE123C] dark:text-rose-300">
+                <strong>Destructive Action:</strong> Deleting category <strong>@_item.Name</strong> cannot be undone. Categories assigned to existing products cannot be deleted.
+            </div>
+        }
+    </BodyContent>
+
+    <FooterLeft>
+        <a href="@(Mode == "edit" ? $"/categories/{Id}" : "/categories")"
+           class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-white dark:bg-[#141824] border border-[#CBD5E1] dark:border-slate-700 text-xs font-semibold text-[#334155] dark:text-slate-200 hover:bg-[#F1F5F9] dark:hover:bg-slate-800 transition-colors">
+            <span>← Back</span>
+        </a>
+    </FooterLeft>
+
+    <FooterRight>
+        @if (Mode == "detail")
+        {
+            @if (AuthSession.HasPermission("product:manage"))
+            {
+                <a href="@($"/categories/{Id}/edit")" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold shadow-xs transition-colors"><span>Edit</span></a>
+                <a href="@($"/categories/{Id}/delete")" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-semibold shadow-xs transition-colors"><span>Delete</span></a>
+            }
+        }
+        else if (Mode == "edit")
+        {
+            @if (AuthSession.HasPermission("product:manage"))
+            {
+                <a href="@($"/categories/{Id}/delete")" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-semibold shadow-xs transition-colors"><span>Delete</span></a>
+            }
+            <button type="submit" form="cat-edit-form" disabled="@_busy"
+                    class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-60 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer">
+                <span>@(_busy ? "Saving..." : "Save Changes")</span>
+            </button>
+        }
+        else
+        {
+            <button type="button" disabled="@_busy"
+                    class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] disabled:opacity-60 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                    @onclick="DeleteAsync">
+                <span>@(_busy ? "Deleting..." : "Confirm Delete")</span>
+            </button>
+        }
+    </FooterRight>
+</EntityCardShell>
+
+@code {
+    [Parameter] public int Id { get; set; }
+    private string Mode => Nav.ToBaseRelativePath(Nav.Uri).Trim('/').ToLowerInvariant() switch
+    {
+        var p when p.EndsWith("/edit") => "edit",
+        var p when p.EndsWith("/delete") => "delete",
+        _ => "detail"
+    };
+
+    private string PageHeading => Mode switch { "edit" => "Edit Category", "delete" => "Delete Category", _ => "Category Details" };
+    private string PageSubtitle => Mode switch
+    {
+        "edit" => "Update category name and hierarchy placement.",
+        "delete" => "Confirm permanent removal of this product category.",
+        _ => "View category hierarchy and assigned SKU count."
+    };
+
+    private bool _loading = true;
+    private bool _busy;
+    private string? _error;
+    private CategoryResponse? _item;
+    private CategoryFormModel _form = new();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            await MasterData.EnsureLoadedAsync();
+            _item = MasterData.Categories.FirstOrDefault(c => c.Id == Id);
+            if (_item is not null)
+            {
+                _form = new CategoryFormModel
+                {
+                    Name = _item.Name,
+                    ParentIdStr = _item.ParentId?.ToString() ?? string.Empty
+                };
+            }
+        }
+        finally { _loading = false; }
+    }
+
+    private async Task SaveAsync()
+    {
+        _error = null;
+        _busy = true;
+        try
+        {
+            var res = await WmsApi.UpdateCategoryAsync(Id, new CreateCategoryRequest
+            {
+                Name = _form.Name.Trim(),
+                ParentId = int.TryParse(_form.ParentIdStr, out var pid) ? pid : null
+            });
+            if (res.IsSuccess)
+            {
+                await MasterData.RefreshCatalogAsync();
+                Toast.Show("Category updated.");
+                Nav.NavigateTo("/categories");
+            }
+            else _error = res.Message ?? "Failed to update category.";
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task DeleteAsync()
+    {
+        _busy = true;
+        try
+        {
+            var res = await WmsApi.DeleteCategoryAsync(Id);
+            if (res.IsSuccess)
+            {
+                await MasterData.RefreshCatalogAsync();
+                Toast.Show("Category deleted.");
+                Nav.NavigateTo("/categories");
+            }
+            else Toast.Show(res.Message ?? "Cannot delete category.", "error");
+        }
+        finally { _busy = false; }
+    }
+
+    private sealed class CategoryFormModel
+    {
+        [Required(ErrorMessage = "Category name is required.")]
+        public string Name { get; set; } = string.Empty;
+        public string ParentIdStr { get; set; } = string.Empty;
+    }
+}

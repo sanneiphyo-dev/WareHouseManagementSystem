@@ -1,0 +1,136 @@
+@page "/suppliers"
+@using WarehouseManagementSystem.Api.Features.MasterData
+@using WareHouseManagementSystem.App.Components.UI
+@using WareHouseManagementSystem.App.Services
+@inject MasterDataCacheService MasterData
+@inject AuthSessionService AuthSession
+@inject NavigationManager Nav
+
+<PageTitle>Suppliers · KargoCore</PageTitle>
+
+<div class="space-y-5">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50">Suppliers</h1>
+            <p class="text-[13px] text-slate-500 dark:text-slate-400 mt-0.5">
+                Manage inbound vendor profiles, contact details, and procurement status.
+            </p>
+        </div>
+
+        <button type="button"
+                disabled="@(!CanManage)"
+                class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-50 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                @onclick='() => Nav.NavigateTo("/suppliers/create")'>
+            <span>+ Add Supplier</span>
+        </button>
+    </div>
+
+    <section class="bg-white dark:bg-[#141824] rounded-xl border border-slate-200/80 dark:border-slate-800/80 shadow-hairline overflow-hidden">
+        <div class="p-4 border-b border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-2.5">
+            <input type="text"
+                   aria-label="Search suppliers"
+                   placeholder="Search supplier code, name, or email…"
+                   class="w-full max-w-xs px-3 py-1.5 rounded-lg bg-white dark:bg-[#0f1320] border border-slate-200 dark:border-slate-700/80 text-xs text-slate-900 dark:text-slate-100"
+                   value="@_search"
+                   @oninput="OnSearchInput" />
+            <span class="text-xs text-slate-500 dark:text-slate-400 tabular-nums">@FilteredSuppliers.Count suppliers</span>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="sh-table">
+                <thead>
+                    <tr>
+                        <th class="w-14">Sr.</th>
+                        <th>Code</th>
+                        <th>Supplier Name</th>
+                        <th>Phone</th>
+                        <th>Email</th>
+                        <th>Address</th>
+                        <th>Status</th>
+                        <th class="text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (_loading)
+                    {
+                        @for (var i = 0; i < 5; i++)
+                        {
+                            <tr class="animate-pulse"><td colspan="8"><div class="h-4 bg-slate-100 dark:bg-slate-800 rounded w-full"></div></td></tr>
+                        }
+                    }
+                    else if (PagedSuppliers.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="8" class="py-12 text-center text-xs text-slate-500">No suppliers found.</td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @for (var idx = 0; idx < PagedSuppliers.Count; idx++)
+                        {
+                            var s = PagedSuppliers[idx];
+                            var sr = ((SafePage - 1) * PageSize) + idx + 1;
+                            <tr>
+                                <td class="font-mono text-xs text-slate-500 tabular-nums">@sr</td>
+                                <td class="font-mono font-semibold text-xs text-slate-800 dark:text-slate-200 whitespace-nowrap">@s.Code</td>
+                                <td class="font-medium text-slate-900 dark:text-slate-100">@s.Name</td>
+                                <td class="text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">@(s.Phone ?? "—")</td>
+                                <td class="text-xs text-slate-600 dark:text-slate-300">@(s.Email ?? "—")</td>
+                                <td class="text-xs text-slate-500 max-w-xs truncate">@(s.Address ?? "—")</td>
+                                <td><StatusBadge Label="@(s.IsActive ? "Active" : "Inactive")" /></td>
+                                <td class="text-right">
+                                    <RowActionButtons DetailUrl="@($"/suppliers/{s.Id}")"
+                                                      EditUrl="@($"/suppliers/{s.Id}/edit")"
+                                                      DeleteUrl="@($"/suppliers/{s.Id}/delete")"
+                                                      CanRead="@AuthSession.HasPermission("supplier:view")"
+                                                      CanEdit="@CanManage"
+                                                      CanDelete="@CanManage" />
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <PaginationBar CurrentPage="@SafePage"
+                       TotalCount="@FilteredSuppliers.Count"
+                       PageSize="@PageSize"
+                       OnPageChanged="p => _page = p" />
+    </section>
+</div>
+
+@code {
+    private const int PageSize = 5;
+    private IReadOnlyList<SupplierResponse> _suppliers = [];
+    private string _search = string.Empty;
+    private int _page = 1;
+    private bool _loading = true;
+
+    private bool CanManage => AuthSession.HasPermission("supplier:manage");
+
+    private List<SupplierResponse> FilteredSuppliers => _suppliers
+        .Where(s => string.IsNullOrWhiteSpace(_search) ||
+                    s.Code.Contains(_search, StringComparison.OrdinalIgnoreCase) ||
+                    s.Name.Contains(_search, StringComparison.OrdinalIgnoreCase) ||
+                    (s.Email?.Contains(_search, StringComparison.OrdinalIgnoreCase) ?? false))
+        .ToList();
+
+    private int TotalPages => Math.Max(1, (int)Math.Ceiling(FilteredSuppliers.Count / (double)PageSize));
+    private int SafePage => Math.Clamp(_page, 1, TotalPages);
+    private List<SupplierResponse> PagedSuppliers => FilteredSuppliers.Skip((SafePage - 1) * PageSize).Take(PageSize).ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _loading = true;
+        await MasterData.EnsureLoadedAsync();
+        _suppliers = MasterData.Suppliers;
+        _loading = false;
+    }
+
+    private void OnSearchInput(ChangeEventArgs e)
+    {
+        _search = e.Value?.ToString() ?? string.Empty;
+        _page = 1;
+    }
+}

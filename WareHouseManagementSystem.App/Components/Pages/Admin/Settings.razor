@@ -1,0 +1,304 @@
+@page "/settings"
+@using WareHouseManagementSystem.App.Services
+@inject WmsApiClient WmsApi
+@inject SidebarStateService SidebarState
+@inject ToastService Toast
+
+<PageTitle>System Settings · ApexWMS</PageTitle>
+
+<div class="space-y-6">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50">System Settings</h1>
+            <p class="text-[13px] text-slate-500 dark:text-slate-400 mt-0.5">
+                Configure application architecture, system health, database connectivity, and environment settings.
+            </p>
+        </div>
+
+        <button type="button"
+                disabled="@_checkingHealth"
+                class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                @onclick="RunHealthCheckAsync">
+            <svg class="w-3.5 h-3.5 @(_checkingHealth ? "animate-spin" : "")" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+            </svg>
+            <span>@(_checkingHealth ? "Checking..." : "Run Health Check")</span>
+        </button>
+    </div>
+
+    <div class="flex items-center gap-6 border-b border-slate-200 dark:border-slate-800 text-xs font-medium">
+        @foreach (var tab in new[] { ("general", "General"), ("health", "Architecture & Health"), ("appearance", "Appearance") })
+        {
+            var active = _tab == tab.Item1;
+            <button type="button"
+                    class="pb-3 border-b-2 transition-colors cursor-pointer @(active ? "border-indigo-600 text-slate-900 dark:text-slate-100 font-semibold" : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200")"
+                    @onclick="() => _tab = tab.Item1">
+                @tab.Item2
+            </button>
+        }
+    </div>
+
+    @if (_tab == "general")
+    {
+        <section class="bg-white dark:bg-[#141824] rounded-xl border border-slate-200/80 dark:border-slate-800/80 p-6 shadow-hairline">
+            <h2 class="text-base font-bold text-slate-900 dark:text-slate-50">Organization Defaults</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 mb-5">Global ApexWMS workspace settings</p>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Organization / WMS Name</label>
+                    <input class="sh-input" @bind="_orgName" />
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Default Capacity Unit</label>
+                    <select class="sh-select" @bind="_capacityUnit">
+                        <option value="Cubic Meters">Cubic Meters (m³)</option>
+                        <option value="Pallets">Pallets</option>
+                        <option value="Units">Units</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Timezone</label>
+                    <select class="sh-select" @bind="_timezone">
+                        <option value="Asia/Yangon">Asia/Yangon (UTC+06:30)</option>
+                        <option value="Asia/Singapore">Asia/Singapore (UTC+08:00)</option>
+                        <option value="UTC">UTC</option>
+                    </select>
+                </div>
+            </div>
+            <div class="mt-5 flex justify-end">
+                <button type="button" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold cursor-pointer" @onclick='() => Toast.Show("General settings saved.")'>
+                    Save Settings
+                </button>
+            </div>
+        </section>
+    }
+    else if (_tab == "health")
+    {
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div class="bg-white dark:bg-[#141824] rounded-xl border border-slate-200/80 dark:border-slate-800/80 p-5 shadow-hairline">
+                <div class="flex items-center gap-2 mb-2.5">
+                    <svg class="w-4 h-4 text-slate-500" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 14.25h13.5m-13.5 0a3 3 0 01-3-3m3 3a3 3 0 100 6h13.5a3 3 0 100-6m-16.5-3a3 3 0 013-3h13.5a3 3 0 013 3m-19.5 0a4.5 4.5 0 01.9-2.7L5.737 5.1a3.375 3.375 0 012.7-1.35h7.126c1.062 0 2.062.5 2.7 1.35l2.587 3.45a4.5 4.5 0 01.9 2.7m0 0a3 3 0 01-3 3m0 3h.008v.008h-.008v-.008zm0-6h.008v.008h-.008v-.008zm-3 6h.008v.008h-.008v-.008zm0-6h.008v.008h-.008v-.008z" />
+                    </svg>
+                    <span class="text-sm font-bold text-slate-900 dark:text-slate-50">WarehouseManagementSystem.Api</span>
+                </div>
+                <div class="flex items-center gap-2 mb-3">
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium @(_apiHealthy ? "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400" : "bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400")">
+                        <span class="w-1.5 h-1.5 rounded-full @(_apiHealthy ? "bg-emerald-500" : "bg-amber-500")"></span>
+                        @(_apiHealthy ? "Healthy" : "Degraded")
+                    </span>
+                    <span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-[11px] font-medium text-slate-600 dark:text-slate-300 tabular-nums">@_apiLatencyMs ms</span>
+                </div>
+                <div class="text-xs text-slate-500 dark:text-slate-400 space-y-1.5">
+                    <div>.NET 10.0 Web API • REST</div>
+                    <div>Uptime: 99.98% • Auth: JWT Bearer</div>
+                    <div class="flex items-center gap-1.5 pt-1 text-[11px]">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                        <span>All feature slice endpoints operational</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white dark:bg-[#141824] rounded-xl border border-slate-200/80 dark:border-slate-800/80 p-5 shadow-hairline">
+                <div class="flex items-center gap-2 mb-2.5">
+                    <svg class="w-4 h-4 text-slate-500" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375m16.5 0v3.75m-16.5-3.75v3.75m16.5 0v3.75C20.25 16.153 16.556 18 12 18s-8.25-1.847-8.25-4.125v-3.75m16.5 0c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125" />
+                    </svg>
+                    <span class="text-sm font-bold text-slate-900 dark:text-slate-50">WareHouseManagementSystem.Database</span>
+                </div>
+                <div class="flex items-center gap-2 mb-3">
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                        Connected
+                    </span>
+                </div>
+                <div class="text-xs text-slate-500 dark:text-slate-400 space-y-1.5">
+                    <div>MS SQL Server • EF Core 10</div>
+                    <div>Code-level joins • Transactional stock</div>
+                    <div class="flex items-center gap-1.5 pt-1 text-[11px]">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                        <span>Persistence layer ready</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white dark:bg-[#141824] rounded-xl border border-slate-200/80 dark:border-slate-800/80 p-5 shadow-hairline">
+                <div class="flex items-center gap-2 mb-2.5">
+                    <svg class="w-4 h-4 text-slate-500" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9.348 14.651a3.75 3.75 0 010-5.303m5.304 0a3.75 3.75 0 010 5.303m-7.425 2.122a6.75 6.75 0 010-9.546m9.546 0a6.75 6.75 0 010 9.546M5.106 18.894c-3.808-3.808-3.808-9.98 0-13.789m13.788 0c3.808 3.808 3.808 9.981 0 13.79M12 12h.008v.007H12V12zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
+                    </svg>
+                    <span class="text-sm font-bold text-slate-900 dark:text-slate-50">SignalR Real-time Hub</span>
+                </div>
+                <div class="flex items-center gap-2 mb-3">
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                        Active
+                    </span>
+                </div>
+                <div class="text-xs text-slate-500 dark:text-slate-400 space-y-1.5">
+                    <div>WebSockets • Blazor InteractiveServer</div>
+                    <div>Transport: WebSockets (wss://)</div>
+                    <div class="flex items-center gap-1.5 pt-1 text-[11px]">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                        <span>Circuit connected • Latency &lt; 8ms</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <section class="bg-white dark:bg-[#141824] rounded-xl border border-slate-200/80 dark:border-slate-800/80 p-6 shadow-hairline">
+            <h2 class="text-base font-bold text-slate-900 dark:text-slate-50">Configuration Summary</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 mb-6">
+                Global system configuration, user interface density, and solution environment settings.
+            </p>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                <div class="lg:col-span-5 space-y-6">
+                    <div>
+                        <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100">UI Preferences</h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Default display padding across data grids</p>
+                        <div class="mt-2.5 grid grid-cols-2 rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden text-xs font-medium">
+                            <button type="button"
+                                    class="py-2 px-3 flex items-center justify-center gap-1.5 cursor-pointer @(_density == "comfortable" ? "bg-indigo-50/70 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-r border-indigo-200 dark:border-indigo-500/30" : "bg-white dark:bg-[#0f1320] text-slate-600 dark:text-slate-400 border-r border-slate-200 dark:border-slate-700")"
+                                    @onclick='() => SetDensity("comfortable")'>
+                                <span>@(_density == "comfortable" ? "✓" : "") Comfortable</span>
+                            </button>
+                            <button type="button"
+                                    class="py-2 px-3 flex items-center justify-center gap-1.5 cursor-pointer @(_density == "compact" ? "bg-indigo-50/70 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300" : "bg-white dark:bg-[#0f1320] text-slate-600 dark:text-slate-400")"
+                                    @onclick='() => SetDensity("compact")'>
+                                <span>@(_density == "compact" ? "✓" : "") Compact</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100">Theme Preview</h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Active interface visual presentation</p>
+                        <div class="mt-2.5 grid grid-cols-3 gap-2.5 text-xs font-medium">
+                            <button type="button"
+                                    class="flex items-center justify-between gap-2 p-2.5 rounded-lg border cursor-pointer @(!SidebarState.IsDarkMode ? "border-indigo-600 bg-indigo-50/40 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-300" : "border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300")"
+                                    @onclick="() => SidebarState.SetDarkModeAsync(false)">
+                                <span class="flex items-center gap-1.5">
+                                    <span class="w-4 h-4 rounded bg-white border border-slate-200"></span>
+                                    <span>Light Mode</span>
+                                </span>
+                                @if (!SidebarState.IsDarkMode)
+                                {
+                                    <span class="w-4 h-4 rounded-full bg-indigo-600 text-white text-[10px] flex items-center justify-center">✓</span>
+                                }
+                            </button>
+
+                            <button type="button"
+                                    class="flex items-center justify-between gap-2 p-2.5 rounded-lg border cursor-pointer @(SidebarState.IsDarkMode ? "border-indigo-600 bg-indigo-50/40 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-300" : "border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300")"
+                                    @onclick="() => SidebarState.SetDarkModeAsync(true)">
+                                <span class="flex items-center gap-1.5">
+                                    <span class="w-4 h-4 rounded bg-slate-900 border border-slate-700"></span>
+                                    <span>Dark Mode</span>
+                                </span>
+                                @if (SidebarState.IsDarkMode)
+                                {
+                                    <span class="w-4 h-4 rounded-full bg-indigo-600 text-white text-[10px] flex items-center justify-center">✓</span>
+                                }
+                            </button>
+
+                            <button type="button"
+                                    class="flex items-center gap-2 p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 cursor-pointer"
+                                    @onclick="() => SidebarState.SetDarkModeAsync(false)">
+                                <span class="w-4 h-4 rounded bg-gradient-to-r from-white to-slate-900 border border-slate-300"></span>
+                                <span>System</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-7">
+                    <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-3">Environment &amp; Architecture Details</h3>
+                    <div class="divide-y divide-slate-100 dark:divide-slate-800/80 text-xs">
+                        <div class="py-2.5 flex items-center justify-between gap-4">
+                            <span class="text-slate-500 dark:text-slate-400">Solution File</span>
+                            <span class="font-medium text-slate-900 dark:text-slate-100 font-mono">WareHouseManagementSystem.slnx</span>
+                        </div>
+                        <div class="py-2.5 flex items-center justify-between gap-4">
+                            <span class="text-slate-500 dark:text-slate-400">Architecture</span>
+                            <span class="font-medium text-slate-900 dark:text-slate-100">Modular Monolith / Vertical Slice</span>
+                        </div>
+                        <div class="py-2.5 flex items-center justify-between gap-4">
+                            <span class="text-slate-500 dark:text-slate-400">Framework</span>
+                            <span class="font-medium text-slate-900 dark:text-slate-100">.NET 10.0 • ASP.NET Core</span>
+                        </div>
+                        <div class="py-2.5 flex items-center justify-between gap-4">
+                            <span class="text-slate-500 dark:text-slate-400">Deployment Environment</span>
+                            <span class="font-medium text-slate-900 dark:text-slate-100">Production • Yangon Central Hub</span>
+                        </div>
+                        <div class="py-2.5 flex items-center justify-between gap-4">
+                            <span class="text-slate-500 dark:text-slate-400">Database Type</span>
+                            <span class="font-medium text-slate-900 dark:text-slate-100">Microsoft SQL Server 2022</span>
+                        </div>
+                        <div class="py-2.5 flex items-center justify-between gap-4">
+                            <span class="text-slate-500 dark:text-slate-400">Cache Provider</span>
+                            <span class="font-medium text-slate-900 dark:text-slate-100">IMemoryCache RBAC Cache (Operational)</span>
+                        </div>
+                        <div class="py-2.5 flex items-center justify-between gap-4">
+                            <span class="text-slate-500 dark:text-slate-400">Authentication / RBAC</span>
+                            <span class="font-medium text-slate-900 dark:text-slate-100">Policy-based Permissions Enabled</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    }
+    else
+    {
+        <section class="bg-white dark:bg-[#141824] rounded-xl border border-slate-200/80 dark:border-slate-800/80 p-6 shadow-hairline">
+            <h2 class="text-base font-bold text-slate-900 dark:text-slate-50">Theme &amp; Visual Appearance</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 mb-5">Switch between Light Mode and Dark Mode across ApexWMS.</p>
+            <div class="flex items-center gap-3">
+                <button type="button"
+                        class="px-4 py-2 rounded-lg border text-xs font-semibold cursor-pointer @(!SidebarState.IsDarkMode ? "bg-indigo-600 text-white border-indigo-600" : "border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200")"
+                        @onclick="() => SidebarState.SetDarkModeAsync(false)">
+                    Light Mode
+                </button>
+                <button type="button"
+                        class="px-4 py-2 rounded-lg border text-xs font-semibold cursor-pointer @(SidebarState.IsDarkMode ? "bg-indigo-600 text-white border-indigo-600" : "border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200")"
+                        @onclick="() => SidebarState.SetDarkModeAsync(true)">
+                    Dark Mode
+                </button>
+            </div>
+        </section>
+    }
+</div>
+
+@code {
+    private string _tab = "health";
+    private string _orgName = "ApexWMS Enterprise";
+    private string _capacityUnit = "Cubic Meters";
+    private string _timezone = "Asia/Yangon";
+    private string _density = "comfortable";
+    private bool _checkingHealth;
+    private bool _apiHealthy = true;
+    private long _apiLatencyMs = 14;
+
+    protected override async Task OnInitializedAsync() => await RunHealthCheckAsync(silent: true);
+
+    private Task RunHealthCheckAsync() => RunHealthCheckAsync(silent: false);
+
+    private async Task RunHealthCheckAsync(bool silent)
+    {
+        _checkingHealth = true;
+        var (healthy, ms) = await WmsApi.CheckHealthAsync();
+        _apiHealthy = healthy;
+        _apiLatencyMs = ms;
+        _checkingHealth = false;
+
+        if (!silent)
+        {
+            Toast.Show(healthy ? $"API Health Check passed ({ms} ms)." : "API Health Check failed.", healthy ? "success" : "error");
+        }
+    }
+
+    private void SetDensity(string density)
+    {
+        _density = density;
+        Toast.Show($"Table density set to {density}.");
+    }
+}

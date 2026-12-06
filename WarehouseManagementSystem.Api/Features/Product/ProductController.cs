@@ -1,16 +1,18 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using WarehouseManagementSystem.Api.Common;
 using WarehouseManagementSystem.Api.Features.Auth;
 using WarehouseManagementSystem.Api.Features.MasterData;
 using WareHouseManagementSystem.Database.Shared;
+using WareHouseManagementSystem.Database.Shared.Model;
 
 namespace WarehouseManagementSystem.Api.Features.Product;
 
 [Authorize]
 [Route("api/products")]
 [ApiController]
-public class ProductController(IProductService productService) : ControllerBase
+public class ProductController(IProductService productService, AppDbContext db) : ControllerBase
 {
     [HasPermission("product:view")]
     [HttpGet]
@@ -64,5 +66,25 @@ public class ProductController(IProductService productService) : ControllerBase
     {
         var result = await productService.AddUomConversionAsync(id, request, cancellationToken);
         return this.ToActionResult(result);
+    }
+
+    [HasPermission("product:manage")]
+    [HttpDelete("{id:int}")]
+    public async Task<ActionResult<Result<bool>>> DeleteProduct(int id, CancellationToken cancellationToken)
+    {
+        var entity = await db.TblProducts.FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
+        if (entity is null) return this.ToActionResult(Result<bool>.NotFound("Product not found."));
+
+        var hasStock = await db.TblInventoryBalances.AsNoTracking()
+            .AnyAsync(b => b.ProductId == id && b.QtyOnHand > 0, cancellationToken);
+        if (hasStock) return this.ToActionResult(Result<bool>.Conflict("Cannot delete product with active inventory balances."));
+
+        var inPo = await db.TblPurchaseOrderItems.AsNoTracking()
+            .AnyAsync(i => i.ProductId == id, cancellationToken);
+        if (inPo) return this.ToActionResult(Result<bool>.Conflict("Cannot delete product referenced in purchase orders."));
+
+        db.TblProducts.Remove(entity);
+        await db.SaveChangesAsync(cancellationToken);
+        return this.ToActionResult(Result<bool>.Success(true, "Product deleted."));
     }
 }

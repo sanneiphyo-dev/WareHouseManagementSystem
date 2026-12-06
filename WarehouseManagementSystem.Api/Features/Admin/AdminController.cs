@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Authorization;
+﻿using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using WarehouseManagementSystem.Api.Common;
 using WarehouseManagementSystem.Api.Features.Auth;
@@ -34,12 +35,39 @@ public class AdminController(IAdminService adminService) : ControllerBase
     }
 
     [HasPermission("user:edit")]
+    [HttpPut("users/{id:int}")]
+    public async Task<ActionResult<Result<UserListItemResponse>>> UpdateUser(
+        int id,
+        [FromBody] UpdateUserRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (IsSelf(id))
+            return this.ToActionResult(Result<UserListItemResponse>.Forbidden("You cannot edit or delete your own account."));
+        var result = await adminService.UpdateUserAsync(id, request, cancellationToken);
+        return this.ToActionResult(result);
+    }
+
+    [HasPermission("user:edit")]
+    [HttpDelete("users/{id:int}")]
+    public async Task<ActionResult<Result<bool>>> DeleteUser(
+        int id,
+        CancellationToken cancellationToken)
+    {
+        if (IsSelf(id))
+            return this.ToActionResult(Result<bool>.Forbidden("You cannot edit or delete your own account."));
+        var result = await adminService.DeleteUserAsync(id, cancellationToken);
+        return this.ToActionResult(result);
+    }
+
+    [HasPermission("user:edit")]
     [HttpPut("users/{id:int}/status")]
     public async Task<ActionResult<Result<bool>>> UpdateUserStatus(
         int id,
         [FromBody] UpdateUserStatusRequest request,
         CancellationToken cancellationToken)
     {
+        if (IsSelf(id))
+            return this.ToActionResult(Result<bool>.Forbidden("You cannot edit or delete your own account."));
         var result = await adminService.UpdateUserIsActiveStatusAsync(id, request, cancellationToken);
         return this.ToActionResult(result);
     }
@@ -51,8 +79,16 @@ public class AdminController(IAdminService adminService) : ControllerBase
         [FromBody] AssignUserRoleRequest request,
         CancellationToken cancellationToken)
     {
+        if (IsSelf(id))
+            return this.ToActionResult(Result<bool>.Forbidden("You cannot edit or delete your own account."));
         var result = await adminService.AssignUserRoleAsync(id, request, cancellationToken);
         return this.ToActionResult(result);
+    }
+
+    private bool IsSelf(int targetUserId)
+    {
+        var claim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        return int.TryParse(claim, out var currentUserId) && currentUserId == targetUserId;
     }
 
     [HasPermission("role:view")]
@@ -70,6 +106,16 @@ public class AdminController(IAdminService adminService) : ControllerBase
         CancellationToken cancellationToken)
     {
         var result = await adminService.CreateRoleAsync(request, cancellationToken);
+        return this.ToActionResult(result);
+    }
+
+    [HasPermission("role:view")]
+    [HttpGet("roles/{id:int}/permissions")]
+    public async Task<ActionResult<Result<IReadOnlyList<int>>>> GetRolePermissions(
+        int id,
+        CancellationToken cancellationToken)
+    {
+        var result = await adminService.GetRolePermissionsAsync(id, cancellationToken);
         return this.ToActionResult(result);
     }
 

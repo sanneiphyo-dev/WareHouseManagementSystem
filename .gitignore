@@ -361,3 +361,13 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+# AI Agent Skills & Local Tooling
+.agents/
+.gemini/
+.specify/
+design-reference/
+skills-lock.json
+
+# Documentation / Markdown files
+*.md

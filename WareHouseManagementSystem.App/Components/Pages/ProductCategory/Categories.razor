@@ -1,0 +1,146 @@
+@page "/categories"
+@using WarehouseManagementSystem.Api.Features.MasterData
+@using WareHouseManagementSystem.App.Components.UI
+@using WareHouseManagementSystem.App.Services
+@inject MasterDataCacheService MasterData
+@inject AuthSessionService AuthSession
+@inject NavigationManager Nav
+
+<PageTitle>Product Categories · KargoCore</PageTitle>
+
+<div class="space-y-5">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50">Product Categories</h1>
+            <p class="text-[13px] text-slate-500 dark:text-slate-400 mt-0.5">
+                Organize SKUs into hierarchical product families and storage classifications.
+            </p>
+        </div>
+
+        <button type="button"
+                disabled="@(!AuthSession.HasPermission("product:manage"))"
+                class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-50 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                @onclick='() => Nav.NavigateTo("/categories/create")'>
+            <span>+ Add Category</span>
+        </button>
+    </div>
+
+    <section class="bg-white dark:bg-[#141824] rounded-xl border border-slate-200/80 dark:border-slate-800/80 shadow-hairline overflow-hidden">
+        <div class="p-4 border-b border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-3">
+            <div class="relative flex-1 max-w-xs">
+                <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+                </svg>
+                <input type="text"
+                       aria-label="Search categories"
+                       placeholder="Search categories…"
+                       class="w-full pl-9 pr-3 py-1.5 rounded-lg bg-white dark:bg-[#0f1320] border border-slate-200 dark:border-slate-700/80 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
+                       value="@_search"
+                       @oninput="OnSearchInput" />
+            </div>
+            <span class="text-xs text-slate-500 dark:text-slate-400 tabular-nums">@FilteredCategories.Count categories</span>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="sh-table">
+                <thead>
+                    <tr>
+                        <th class="w-14">Sr.</th>
+                        <th>Category Name</th>
+                        <th>Parent Category</th>
+                        <th class="text-right">Products</th>
+                        <th class="text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (_loading)
+                    {
+                        @for (var i = 0; i < 5; i++)
+                        {
+                            <tr class="animate-pulse"><td colspan="5"><div class="h-4 bg-slate-100 dark:bg-slate-800 rounded w-full"></div></td></tr>
+                        }
+                    }
+                    else if (PagedCategories.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="5" class="py-12 text-center">
+                                <p class="text-xs font-medium text-slate-600 dark:text-slate-300">No product categories found.</p>
+                                @if (!string.IsNullOrWhiteSpace(_search))
+                                {
+                                    <button type="button" class="mt-3 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium cursor-pointer" @onclick="ClearSearch">Clear Search</button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @for (var idx = 0; idx < PagedCategories.Count; idx++)
+                        {
+                            var cat = PagedCategories[idx];
+                            var sr = ((SafePage - 1) * PageSize) + idx + 1;
+                            var parentName = cat.ParentId.HasValue
+                                ? _categories.FirstOrDefault(c => c.Id == cat.ParentId.Value)?.Name ?? "Sub-category"
+                                : "Top-Level";
+                            var prodCount = MasterData.Products.Count(p => p.CategoryId == cat.Id);
+                            <tr>
+                                <td class="font-mono text-xs text-slate-500 tabular-nums">@sr</td>
+                                <td class="font-semibold text-slate-900 dark:text-slate-100">@cat.Name</td>
+                                <td><ShadcnBadge Variant="@(cat.ParentId.HasValue ? "info" : "neutral")">@parentName</ShadcnBadge></td>
+                                <td class="text-right tabular-nums text-slate-700 dark:text-slate-300">@prodCount</td>
+                                <td class="text-right">
+                                    <RowActionButtons DetailUrl="@($"/categories/{cat.Id}")"
+                                                      EditUrl="@($"/categories/{cat.Id}/edit")"
+                                                      DeleteUrl="@($"/categories/{cat.Id}/delete")"
+                                                      CanRead="@AuthSession.HasPermission("product:view")"
+                                                      CanEdit="@AuthSession.HasPermission("product:manage")"
+                                                      CanDelete="@AuthSession.HasPermission("product:manage")" />
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <PaginationBar CurrentPage="@SafePage"
+                       TotalCount="@FilteredCategories.Count"
+                       PageSize="@PageSize"
+                       OnPageChanged="p => _page = p" />
+    </section>
+</div>
+
+@code {
+    private const int PageSize = 5;
+    private IReadOnlyList<CategoryResponse> _categories = [];
+    private string _search = string.Empty;
+    private int _page = 1;
+    private bool _loading = true;
+
+    private List<CategoryResponse> FilteredCategories => _categories
+        .Where(c => string.IsNullOrWhiteSpace(_search) || c.Name.Contains(_search, StringComparison.OrdinalIgnoreCase))
+        .ToList();
+
+    private int TotalPages => Math.Max(1, (int)Math.Ceiling(FilteredCategories.Count / (double)PageSize));
+    private int SafePage => Math.Clamp(_page, 1, TotalPages);
+    private IReadOnlyList<CategoryResponse> PagedCategories => FilteredCategories.Skip((SafePage - 1) * PageSize).Take(PageSize).ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _loading = true;
+        await MasterData.EnsureLoadedAsync();
+        _categories = MasterData.Categories;
+        _loading = false;
+    }
+
+    private void OnSearchInput(ChangeEventArgs e)
+    {
+        _search = e.Value?.ToString() ?? string.Empty;
+        _page = 1;
+    }
+
+    private void ClearSearch()
+    {
+        _search = string.Empty;
+        _page = 1;
+    }
+}

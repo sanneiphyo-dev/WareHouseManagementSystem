@@ -1,0 +1,303 @@
+@page "/admin/roles"
+@using System.Text.RegularExpressions
+@using WarehouseManagementSystem.Api.Features.Admin
+@using WareHouseManagementSystem.App.Services
+@inject WmsApiClient WmsApi
+@inject MasterDataCacheService MasterData
+@inject AuthSessionService AuthSession
+@inject ToastService Toast
+
+<PageTitle>User Roles · ApexWMS</PageTitle>
+
+<div class="space-y-6">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50">User Roles</h1>
+            <p class="text-[13px] text-slate-500 dark:text-slate-400 mt-0.5">
+                Configure module CRUD permissions for each role. Changes apply immediately to navigation and row actions.
+            </p>
+        </div>
+
+        @if (AuthSession.HasPermission("role:assign-permission"))
+        {
+            <button type="button"
+                    disabled="@(!_isDirty || _saving || _selectedRole is null)"
+                    class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer self-start sm:self-auto"
+                    @onclick="SaveChangesAsync">
+                <span>@(_saving ? "Saving..." : "Save Changes")</span>
+            </button>
+        }
+    </div>
+
+    @if (_loading)
+    {
+        <div class="bg-white dark:bg-[#141824] rounded-xl border border-slate-200 dark:border-slate-800 p-8 animate-pulse space-y-3">
+            <div class="h-4 w-48 bg-slate-200 dark:bg-slate-800 rounded"></div>
+            <div class="h-32 w-full bg-slate-100 dark:bg-slate-800/60 rounded"></div>
+        </div>
+    }
+    else
+    {
+        <!-- Role Tabs / Selector Bar -->
+        <div class="flex flex-wrap items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+            @foreach (var role in _roles)
+            {
+                var isSelected = _selectedRole?.Id == role.Id;
+                <button type="button"
+                        class="px-4 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer @(isSelected ? "bg-indigo-600 text-white shadow-xs" : "bg-white dark:bg-[#141824] border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800")"
+                        @onclick="() => SelectRoleAsync(role)">
+                    @HumanizeRoleName(role.Name)
+                </button>
+            }
+        </div>
+
+        @if (_selectedRole is not null)
+        {
+            <section class="bg-white dark:bg-[#141824] rounded-xl border border-slate-200/80 dark:border-slate-800/80 shadow-hairline overflow-hidden">
+                <div class="px-5 py-4 border-b border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-[15px] font-bold text-slate-900 dark:text-slate-50">
+                            @HumanizeRoleName(_selectedRole.Name) Permissions
+                        </h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                            @(_selectedRole.Description ?? "Select which modules this role can Create, Read, Update, and Delete.")
+                        </p>
+                    </div>
+                    @if (_isDirty)
+                    {
+                        <span class="px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[11px] font-semibold border border-amber-500/20">
+                            Unsaved changes
+                        </span>
+                    }
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="sh-table">
+                        <thead>
+                            <tr>
+                                <th>Module</th>
+                                <th class="text-center w-28">Create</th>
+                                <th class="text-center w-28">Read</th>
+                                <th class="text-center w-28">Update</th>
+                                <th class="text-center w-28">Delete</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in _moduleRows)
+                            {
+                                var isLocked = IsAdminRole(_selectedRole) && row.ModuleName == "RBAC";
+                                <tr>
+                                    <td>
+                                        <div class="flex items-center gap-2">
+                                            <span class="font-semibold text-slate-900 dark:text-slate-100">@row.ModuleName</span>
+                                            @if (isLocked)
+                                            {
+                                                <span title="Admin RBAC permissions are locked to prevent accidental admin lockout"
+                                                      class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+                                                    </svg>
+                                                    Locked
+                                                </span>
+                                            }
+                                        </div>
+                                    </td>
+
+                                    @foreach (var action in new[] { CrudAction.Create, CrudAction.Read, CrudAction.Update, CrudAction.Delete })
+                                    {
+                                        var perms = row.GetPermissions(action);
+                                        var isChecked = isLocked || (perms.Count > 0 && perms.All(p => _selectedPermissionIds.Contains(p.Id)));
+                                        <td class="text-center">
+                                            @if (perms.Count == 0 && !isLocked)
+                                            {
+                                                <span class="text-slate-300 dark:text-slate-700">—</span>
+                                            }
+                                            else
+                                            {
+                                                <input type="checkbox"
+                                                       checked="@isChecked"
+                                                       disabled="@(isLocked || !AuthSession.HasPermission("role:assign-permission"))"
+                                                       title="@(isLocked ? "Locked for Admin role" : $"{row.ModuleName}: {action}")"
+                                                       aria-label="@($"{row.ModuleName} {action}")"
+                                                       class="w-4 h-4 rounded border-slate-300 dark:border-slate-700 text-indigo-600 focus:ring-indigo-500 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                                                       @onchange="e => ToggleCell(perms, (bool)(e.Value ?? false))" />
+                                            }
+                                        </td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        }
+    }
+</div>
+
+@code {
+    private bool _loading = true;
+    private bool _saving;
+    private bool _isDirty;
+
+    private List<RoleResponse> _roles = [];
+    private RoleResponse? _selectedRole;
+    private List<PermissionResponse> _allPermissions = [];
+    private HashSet<int> _selectedPermissionIds = [];
+    private List<ModulePermissionRow> _moduleRows = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _loading = true;
+        try
+        {
+            await MasterData.EnsureLoadedAsync();
+            _roles = MasterData.Roles.ToList();
+            _allPermissions = MasterData.Permissions.ToList();
+            BuildModuleRows();
+
+            if (_roles.Count > 0)
+            {
+                await SelectRoleAsync(_roles[0]);
+            }
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task SelectRoleAsync(RoleResponse role)
+    {
+        _selectedRole = role;
+        _isDirty = false;
+        var res = await WmsApi.GetRolePermissionsAsync(role.Id);
+        _selectedPermissionIds = res.IsSuccess && res.Data is not null
+            ? res.Data.ToHashSet()
+            : [];
+    }
+
+    private void ToggleCell(IReadOnlyList<PermissionResponse> perms, bool isChecked)
+    {
+        foreach (var p in perms)
+        {
+            if (isChecked) _selectedPermissionIds.Add(p.Id);
+            else _selectedPermissionIds.Remove(p.Id);
+        }
+        _isDirty = true;
+    }
+
+    private async Task SaveChangesAsync()
+    {
+        if (_selectedRole is null) return;
+        _saving = true;
+        try
+        {
+            if (IsAdminRole(_selectedRole))
+            {
+                var rbacRow = _moduleRows.FirstOrDefault(r => r.ModuleName == "RBAC");
+                if (rbacRow is not null)
+                {
+                    foreach (var p in rbacRow.AllPermissions)
+                        _selectedPermissionIds.Add(p.Id);
+                }
+            }
+
+            var res = await WmsApi.AssignRolePermissionsAsync(_selectedRole.Id, _selectedPermissionIds.ToList());
+            if (res.IsSuccess)
+            {
+                _isDirty = false;
+                Toast.Show($"Permissions saved for {HumanizeRoleName(_selectedRole.Name)}.");
+            }
+            else
+            {
+                Toast.Show(res.Message ?? "Failed to save role permissions.", "error");
+            }
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private void BuildModuleRows()
+    {
+        var orderedModules = new[] { "Dashboard", "Warehouse", "Master Data", "Inbound", "Inventory", "Outbound", "RBAC" };
+        var grouped = _allPermissions
+            .GroupBy(p => NormalizeModule(p.Module, p.Code))
+            .ToDictionary(g => g.Key, g => g.ToList());
+
+        _moduleRows = [];
+        foreach (var mod in orderedModules)
+        {
+            if (!grouped.TryGetValue(mod, out var perms)) continue;
+            var row = new ModulePermissionRow(mod);
+            foreach (var p in perms)
+            {
+                var act = ClassifyAction(p.Code);
+                row.Add(act, p);
+            }
+            _moduleRows.Add(row);
+        }
+
+        foreach (var kv in grouped.Where(k => !orderedModules.Contains(k.Key)))
+        {
+            var row = new ModulePermissionRow(kv.Key);
+            foreach (var p in kv.Value)
+                row.Add(ClassifyAction(p.Code), p);
+            _moduleRows.Add(row);
+        }
+    }
+
+    private static string NormalizeModule(string? module, string code)
+    {
+        var c = code.ToLowerInvariant();
+        if (c.StartsWith("user:") || c.StartsWith("role:") || c.StartsWith("menu:") || c.StartsWith("admin.")) return "RBAC";
+        if (c.StartsWith("warehouse:") || c.StartsWith("location:") || c.StartsWith("zone:")) return "Warehouse";
+        if (c.StartsWith("product:") || c.StartsWith("supplier:") || c.StartsWith("customer:") || c.StartsWith("category:") || c.StartsWith("uom:")) return "Master Data";
+        if (c.StartsWith("po:") || c.StartsWith("grn:")) return "Inbound";
+        if (c.StartsWith("inventory:")) return "Inventory";
+        if (c.StartsWith("so:") || c.StartsWith("outbound:")) return "Outbound";
+        if (c.StartsWith("dashboard:")) return "Dashboard";
+        return string.IsNullOrWhiteSpace(module) ? "General" : HumanizeRoleName(module);
+    }
+
+    private static CrudAction ClassifyAction(string code)
+    {
+        var c = code.ToLowerInvariant();
+        if (c.EndsWith(":create") || c.EndsWith(".create")) return CrudAction.Create;
+        if (c.EndsWith(":delete") || c.EndsWith(":cancel") || c.EndsWith(":remove")) return CrudAction.Delete;
+        if (c.EndsWith(":edit") || c.EndsWith(":update") || c.EndsWith(":manage") || c.EndsWith(":approve") || c.EndsWith(":complete") || c.EndsWith(":assign-role") || c.EndsWith(":assign-permission"))
+            return CrudAction.Update;
+        return CrudAction.Read;
+    }
+
+    private static bool IsAdminRole(RoleResponse role)
+        => role.Name.Contains("Admin", StringComparison.OrdinalIgnoreCase);
+
+    private static string HumanizeRoleName(string name)
+        => Regex.Replace(name.Trim(), "(?<!^)([A-Z])", " $1").Replace("  ", " ");
+
+    private enum CrudAction { Create, Read, Update, Delete }
+
+    private sealed class ModulePermissionRow(string moduleName)
+    {
+        public string ModuleName { get; } = moduleName;
+        private readonly Dictionary<CrudAction, List<PermissionResponse>> _map = new()
+        {
+            [CrudAction.Create] = [],
+            [CrudAction.Read] = [],
+            [CrudAction.Update] = [],
+            [CrudAction.Delete] = []
+        };
+
+        public IEnumerable<PermissionResponse> AllPermissions => _map.Values.SelectMany(x => x);
+
+        public void Add(CrudAction action, PermissionResponse perm)
+        {
+            if (!_map[action].Any(x => x.Id == perm.Id))
+                _map[action].Add(perm);
+        }
+
+        public IReadOnlyList<PermissionResponse> GetPermissions(CrudAction action) => _map[action];
+    }
+}

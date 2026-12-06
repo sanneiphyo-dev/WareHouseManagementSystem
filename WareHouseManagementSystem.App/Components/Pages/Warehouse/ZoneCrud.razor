@@ -1,0 +1,207 @@
+@page "/zones/{Id:int}"
+@page "/zones/{Id:int}/edit"
+@page "/zones/{Id:int}/delete"
+@using System.ComponentModel.DataAnnotations
+@using WarehouseManagementSystem.Api.Features.Warehouse
+@using WareHouseManagementSystem.App.Services
+@inject WmsApiClient WmsApi
+@inject MasterDataCacheService MasterData
+@inject AuthSessionService AuthSession
+@inject ToastService Toast
+@inject NavigationManager Nav
+
+<PageTitle>@PageHeading · ApexWMS</PageTitle>
+
+<EntityCardShell PageTitle="@PageHeading"
+                 Subtitle="@PageSubtitle"
+                 IsLoading="@_loading"
+                 NotFound="@(_item is null)"
+                 NotFoundMessage="Zone not found."
+                 BackUrl="/zones"
+                 AvatarText="ZN"
+                 EntityTitle="@(_item?.Name ?? "")"
+                 CodeBadge="@(_item?.Code)"
+                 StatusLabel="@(_item?.ZoneType)"
+                 StatusTone="info">
+    <BodyContent>
+        @if (Mode == "detail" && _item is not null)
+        {
+            var whName = MasterData.Warehouses.FirstOrDefault(w => w.Id == _item.WarehouseId)?.Name ?? $"Warehouse #{_item.WarehouseId}";
+            var bins = MasterData.AllLocations.Count(l => l.ZoneId == Id);
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <DetailInfoTile Label="Parent Warehouse" Value="@whName" Icon="warehouse" />
+                <DetailInfoTile Label="Zone Type" Icon="layers">
+                    <ValueContent><StatusBadge Label="@_item.ZoneType" Tone="info" ShowDot="false" /></ValueContent>
+                </DetailInfoTile>
+                <DetailInfoTile Label="Zone Code" Value="@_item.Code" Monospace="true" Icon="hash" />
+                <DetailInfoTile Label="Locations / Bins" Value="@($"{bins} bins")" Icon="box" />
+            </div>
+        }
+        else if (Mode == "edit" && _item is not null)
+        {
+            <EditForm id="zone-edit-form" Model="_form" OnValidSubmit="SaveAsync" class="space-y-5">
+                <DataAnnotationsValidator />
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-[1.15rem]">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Zone Code</label>
+                        <input disabled value="@_item.Code"
+                               class="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900/60 text-sm font-mono text-slate-500 cursor-not-allowed" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Zone Name <span class="text-[#E11D48]">*</span></label>
+                        <InputText @bind-Value="_form.Name"
+                                   class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#4F46E5] focus:ring-[3px] focus:ring-[#4F46E5]/12 focus:outline-none" />
+                        <ValidationMessage For="() => _form.Name" class="text-xs text-[#E11D48] mt-1" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Zone Type <span class="text-[#E11D48]">*</span></label>
+                        <InputSelect @bind-Value="_form.ZoneType"
+                                     class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#4F46E5] focus:ring-[3px] focus:ring-[#4F46E5]/12 focus:outline-none">
+                            <option value="STORAGE">Storage</option>
+                            <option value="RECEIVING">Receiving</option>
+                            <option value="SHIPPING">Shipping</option>
+                            <option value="COLD">Cold Chain</option>
+                            <option value="QUARANTINE">Quarantine</option>
+                        </InputSelect>
+                    </div>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(_error))
+                {
+                    <div class="p-3 rounded-lg bg-[#FFE4E6] dark:bg-rose-500/10 text-xs font-medium text-[#BE123C] dark:text-rose-400">@_error</div>
+                }
+            </EditForm>
+        }
+        else if (_item is not null)
+        {
+            <div class="space-y-4">
+                <div class="p-4 rounded-[10px] bg-[#FFE4E6]/70 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-xs text-[#BE123C] dark:text-rose-300">
+                    <strong>Destructive Action:</strong> Deleting zone <strong>@_item.Name</strong> (@_item.Code) cannot be undone. Zones with existing bins/locations cannot be deleted.
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <DetailInfoTile Label="Zone Code" Value="@_item.Code" Monospace="true" Icon="hash" />
+                    <DetailInfoTile Label="Zone Type" Value="@_item.ZoneType" Icon="layers" />
+                </div>
+            </div>
+        }
+    </BodyContent>
+
+    <FooterLeft>
+        <a href="@(Mode == "edit" ? $"/zones/{Id}" : "/zones")"
+           class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-white dark:bg-[#141824] border border-[#CBD5E1] dark:border-slate-700 text-xs font-semibold text-[#334155] dark:text-slate-200 hover:bg-[#F1F5F9] dark:hover:bg-slate-800 transition-colors">
+            <span>← Back</span>
+        </a>
+    </FooterLeft>
+
+    <FooterRight>
+        @if (Mode == "detail")
+        {
+            @if (AuthSession.HasPermission("warehouse:manage"))
+            {
+                <a href="@($"/zones/{Id}/edit")" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold shadow-xs transition-colors"><span>Edit</span></a>
+                <a href="@($"/zones/{Id}/delete")" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-semibold shadow-xs transition-colors"><span>Delete</span></a>
+            }
+        }
+        else if (Mode == "edit")
+        {
+            @if (AuthSession.HasPermission("warehouse:manage"))
+            {
+                <a href="@($"/zones/{Id}/delete")" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-semibold shadow-xs transition-colors"><span>Delete</span></a>
+            }
+            <button type="submit" form="zone-edit-form" disabled="@_busy"
+                    class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-60 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer">
+                <span>@(_busy ? "Saving..." : "Save Changes")</span>
+            </button>
+        }
+        else
+        {
+            <button type="button" disabled="@_busy"
+                    class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] disabled:opacity-60 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                    @onclick="DeleteAsync">
+                <span>@(_busy ? "Deleting..." : "Confirm Delete")</span>
+            </button>
+        }
+    </FooterRight>
+</EntityCardShell>
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private string Mode => Nav.ToBaseRelativePath(Nav.Uri).Trim('/').ToLowerInvariant() switch
+    {
+        var p when p.EndsWith("/edit") => "edit",
+        var p when p.EndsWith("/delete") => "delete",
+        _ => "detail"
+    };
+
+    private string PageHeading => Mode switch { "edit" => "Edit Zone", "delete" => "Delete Zone", _ => "Zone Details" };
+    private string PageSubtitle => Mode switch
+    {
+        "edit" => "Update zone name and operational storage classification.",
+        "delete" => "Verify zone details before permanent removal.",
+        _ => "View zone configuration, parent warehouse, and bin capacity."
+    };
+
+    private bool _loading = true;
+    private bool _busy;
+    private string? _error;
+    private ZoneResponse? _item;
+    private ZoneFormModel _form = new();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            await MasterData.EnsureLoadedAsync();
+            _item = MasterData.AllZones.FirstOrDefault(z => z.Id == Id);
+            if (_item is not null)
+            {
+                _form = new ZoneFormModel { Name = _item.Name, ZoneType = _item.ZoneType };
+            }
+        }
+        finally { _loading = false; }
+    }
+
+    private async Task SaveAsync()
+    {
+        _error = null;
+        _busy = true;
+        try
+        {
+            var res = await WmsApi.UpdateZoneAsync(Id, new UpdateZoneRequest { Name = _form.Name.Trim(), ZoneType = _form.ZoneType });
+            if (res.IsSuccess)
+            {
+                await MasterData.RefreshWarehousesAsync();
+                Toast.Show("Zone updated.");
+                Nav.NavigateTo("/zones");
+            }
+            else _error = res.Message ?? "Failed to update zone.";
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task DeleteAsync()
+    {
+        _busy = true;
+        try
+        {
+            var res = await WmsApi.DeleteZoneAsync(Id);
+            if (res.IsSuccess)
+            {
+                await MasterData.RefreshWarehousesAsync();
+                Toast.Show("Zone deleted.");
+                Nav.NavigateTo("/zones");
+            }
+            else Toast.Show(res.Message ?? "Cannot delete zone.", "error");
+        }
+        finally { _busy = false; }
+    }
+
+    private sealed class ZoneFormModel
+    {
+        [Required(ErrorMessage = "Zone name is required.")]
+        public string Name { get; set; } = string.Empty;
+        public string ZoneType { get; set; } = "STORAGE";
+    }
+}

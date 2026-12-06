@@ -1,16 +1,18 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using WarehouseManagementSystem.Api.Common;
 using WarehouseManagementSystem.Api.Features.Auth;
 using WarehouseManagementSystem.Api.Features.MasterData;
 using WareHouseManagementSystem.Database.Shared;
+using WareHouseManagementSystem.Database.Shared.Model;
 
 namespace WarehouseManagementSystem.Api.Features.Supplier;
 
 [Authorize]
 [Route("api/suppliers")]
 [ApiController]
-public class SupplierController(ISupplierService supplierService) : ControllerBase
+public class SupplierController(ISupplierService supplierService, AppDbContext db) : ControllerBase
 {
     [HasPermission("supplier:view")]
     [HttpGet]
@@ -41,5 +43,21 @@ public class SupplierController(ISupplierService supplierService) : ControllerBa
     {
         var result = await supplierService.UpdateSupplierAsync(id, request, cancellationToken);
         return this.ToActionResult(result);
+    }
+
+    [HasPermission("supplier:manage")]
+    [HttpDelete("{id:int}")]
+    public async Task<ActionResult<Result<bool>>> DeleteSupplier(int id, CancellationToken cancellationToken)
+    {
+        var entity = await db.TblSuppliers.FirstOrDefaultAsync(s => s.Id == id, cancellationToken);
+        if (entity is null) return this.ToActionResult(Result<bool>.NotFound("Supplier not found."));
+
+        var hasPo = await db.TblPurchaseOrders.AsNoTracking()
+            .AnyAsync(po => po.SupplierId == id, cancellationToken);
+        if (hasPo) return this.ToActionResult(Result<bool>.Conflict("Cannot delete supplier with existing purchase orders."));
+
+        db.TblSuppliers.Remove(entity);
+        await db.SaveChangesAsync(cancellationToken);
+        return this.ToActionResult(Result<bool>.Success(true, "Supplier deleted."));
     }
 }

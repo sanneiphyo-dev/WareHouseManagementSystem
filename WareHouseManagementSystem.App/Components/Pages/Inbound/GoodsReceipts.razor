@@ -1,0 +1,148 @@
+@page "/inbound/goods-receipts"
+@using WarehouseManagementSystem.Api.Features.Inbound
+@using WareHouseManagementSystem.App.Components.UI
+@using WareHouseManagementSystem.App.Services
+@inject WmsApiClient WmsApi
+@inject MasterDataCacheService MasterData
+@inject AuthSessionService AuthSession
+@inject SidebarStateService SidebarState
+@inject ToastService Toast
+@inject NavigationManager Nav
+
+<PageTitle>Goods Receipts (GRN) · KargoCore</PageTitle>
+
+<div class="space-y-5">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50">Goods Receipts (GRN)</h1>
+            <p class="text-[13px] text-slate-500 dark:text-slate-400 mt-0.5">
+                Receive inbound shipments into bin locations and commit stock balances transactionally.
+            </p>
+        </div>
+
+        <button type="button"
+                disabled="@(!AuthSession.HasPermission("grn:create"))"
+                class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-50 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                @onclick='() => Nav.NavigateTo("/inbound/goods-receipts/create")'>
+            <span>+ New GRN</span>
+        </button>
+    </div>
+
+    <section class="bg-white dark:bg-[#141824] rounded-xl border border-slate-200/80 dark:border-slate-800/80 shadow-hairline overflow-hidden">
+        <div class="p-4 border-b border-slate-100 dark:border-slate-800/80 flex items-center justify-between">
+            <select aria-label="Filter GRN status"
+                    class="px-3 py-1.5 rounded-lg bg-white dark:bg-[#0f1320] border border-slate-200 dark:border-slate-700/80 text-xs font-medium text-slate-700 dark:text-slate-200"
+                    @bind="_statusFilter"
+                    @bind:after="LoadAsync">
+                <option value="">Status: All</option>
+                <option value="1">Draft</option>
+                <option value="2">Completed</option>
+            </select>
+            <span class="text-xs text-slate-500 dark:text-slate-400 tabular-nums">@_grns.Count receipts</span>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="sh-table">
+                <thead>
+                    <tr>
+                        <th class="w-14">Sr.</th>
+                        <th>GRN Number</th>
+                        <th>Warehouse</th>
+                        <th>PO Ref</th>
+                        <th>Received Date</th>
+                        <th>Lines</th>
+                        <th>Status</th>
+                        <th class="text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (_loading)
+                    {
+                        @for (var i = 0; i < 5; i++)
+                        {
+                            <tr class="animate-pulse"><td colspan="8"><div class="h-4 bg-slate-100 dark:bg-slate-800 rounded w-full"></div></td></tr>
+                        }
+                    }
+                    else if (PagedGrns.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="8" class="py-12 text-center text-xs text-slate-500">No goods receipts recorded.</td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @for (var idx = 0; idx < PagedGrns.Count; idx++)
+                        {
+                            var grn = PagedGrns[idx];
+                            var sr = ((SafePage - 1) * PageSize) + idx + 1;
+                            var whName = MasterData.Warehouses.FirstOrDefault(w => w.Id == grn.WarehouseId)?.Name ?? $"WH #{grn.WarehouseId}";
+                            <tr>
+                                <td class="font-mono text-xs text-slate-500 tabular-nums">@sr</td>
+                                <td class="font-mono font-semibold text-xs text-slate-800 dark:text-slate-200 whitespace-nowrap">@grn.GrnNumber</td>
+                                <td class="font-medium text-slate-900 dark:text-slate-100">@whName</td>
+                                <td class="font-mono text-xs text-slate-500">@(grn.PoId.HasValue ? $"PO #{grn.PoId}" : "Standalone")</td>
+                                <td class="text-xs text-slate-500 font-mono tabular-nums">@grn.ReceivedAt.ToLocalTime().ToString("yyyy-MM-dd")</td>
+                                <td class="text-xs tabular-nums">@grn.Items.Count lines (@grn.Items.Sum(i => i.ReceivedQty).ToString("#,##0"))</td>
+                                <td><ShadcnBadge Variant="@(grn.Status == (int)EnumGoodsReceiptStatus.Completed ? "success" : "warning")">@((EnumGoodsReceiptStatus)grn.Status)</ShadcnBadge></td>
+                                <td class="text-right">
+                                    <div class="inline-flex items-center justify-end gap-1.5">
+                                        @if (grn.Status == (int)EnumGoodsReceiptStatus.Draft && AuthSession.HasPermission("grn:complete"))
+                                        {
+                                            <button type="button" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium cursor-pointer" @onclick="() => CompleteGrnAsync(grn.Id)">Complete GRN</button>
+                                        }
+                                        <RowActionButtons DetailUrl="@($"/inbound/goods-receipts/{grn.Id}")"
+                                                          EditUrl="@($"/inbound/goods-receipts/{grn.Id}/edit")"
+                                                          DeleteUrl="@($"/inbound/goods-receipts/{grn.Id}/delete")"
+                                                          CanRead="@AuthSession.HasPermission("grn:view")"
+                                                          CanEdit="@AuthSession.HasPermission("grn:create")"
+                                                          CanDelete="@AuthSession.HasPermission("grn:create")" />
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <PaginationBar CurrentPage="@SafePage"
+                       TotalCount="@_grns.Count"
+                       PageSize="@PageSize"
+                       OnPageChanged="p => _page = p" />
+    </section>
+</div>
+
+@code {
+    private const int PageSize = 5;
+    private int _page = 1;
+    private IReadOnlyList<GoodsReceiptResponse> _grns = [];
+    private string _statusFilter = string.Empty;
+    private bool _loading = true;
+
+    private int TotalPages => Math.Max(1, (int)Math.Ceiling(_grns.Count / (double)PageSize));
+    private int SafePage => Math.Clamp(_page, 1, TotalPages);
+    private List<GoodsReceiptResponse> PagedGrns => _grns.Skip((SafePage - 1) * PageSize).Take(PageSize).ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await MasterData.EnsureLoadedAsync();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _page = 1;
+        int? status = int.TryParse(_statusFilter, out var s) ? s : null;
+        var res = await WmsApi.GetGoodsReceiptsAsync(SidebarState.SelectedWarehouseId, status);
+        if (res.IsSuccess && res.Data is not null) _grns = res.Data.Items;
+        _loading = false;
+    }
+
+    private async Task CompleteGrnAsync(int id)
+    {
+        var res = await WmsApi.CompleteGoodsReceiptAsync(id);
+        Toast.Show(res.IsSuccess ? "GRN completed and stock updated." : res.Message, res.IsSuccess ? "success" : "error");
+        if (res.IsSuccess) await LoadAsync();
+    }
+}

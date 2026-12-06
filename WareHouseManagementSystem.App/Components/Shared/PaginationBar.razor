@@ -1,0 +1,63 @@
+@namespace WareHouseManagementSystem.App.Components.Shared
+
+@{
+    var totalPages = Math.Max(1, (int)Math.Ceiling(TotalCount / (double)PageSize));
+    var safePage = Math.Clamp(CurrentPage, 1, totalPages);
+    var start = TotalCount == 0 ? 0 : ((safePage - 1) * PageSize) + 1;
+    var end = TotalCount == 0 ? 0 : Math.Min(safePage * PageSize, TotalCount);
+}
+
+<div class="px-5 py-3.5 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
+    <span class="tabular-nums">
+        @if (TotalCount == 0)
+        {
+            <text>Showing 0 of 0</text>
+        }
+        else
+        {
+            <text>Showing @start–@end of @TotalCount</text>
+        }
+    </span>
+
+    <div class="flex items-center gap-1">
+        <button type="button"
+                disabled="@(safePage <= 1)"
+                class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0f1320] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                @onclick="() => ChangePageAsync(safePage - 1)">
+            Previous
+        </button>
+
+        @for (var p = 1; p <= totalPages; p++)
+        {
+            var pageNum = p;
+            var isActive = pageNum == safePage;
+            <button type="button"
+                    aria-current="@(isActive ? "page" : null)"
+                    class="min-w-[30px] h-[30px] px-2 rounded-lg font-semibold tabular-nums transition-colors cursor-pointer @(isActive ? "bg-[#4F46E5] text-white shadow-xs" : "border border-transparent text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800")"
+                    @onclick="() => ChangePageAsync(pageNum)">
+                @pageNum
+            </button>
+        }
+
+        <button type="button"
+                disabled="@(safePage >= totalPages)"
+                class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0f1320] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                @onclick="() => ChangePageAsync(safePage + 1)">
+            Next
+        </button>
+    </div>
+</div>
+
+@code {
+    [Parameter] public int CurrentPage { get; set; } = 1;
+    [Parameter] public int TotalCount { get; set; }
+    [Parameter] public int PageSize { get; set; } = 5;
+    [Parameter] public EventCallback<int> OnPageChanged { get; set; }
+
+    private Task ChangePageAsync(int page)
+    {
+        var totalPages = Math.Max(1, (int)Math.Ceiling(TotalCount / (double)PageSize));
+        var target = Math.Clamp(page, 1, totalPages);
+        return OnPageChanged.InvokeAsync(target);
+    }
+}

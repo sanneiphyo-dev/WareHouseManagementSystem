@@ -1,0 +1,231 @@
+@page "/admin/users"
+@using WarehouseManagementSystem.Api.Features.Admin
+@using WarehouseManagementSystem.Api.Features.Warehouse
+@using WareHouseManagementSystem.App.Components.UI
+@using WareHouseManagementSystem.App.Services
+@inject WmsApiClient WmsApi
+@inject MasterDataCacheService MasterData
+@inject AuthSessionService AuthSession
+@inject NavigationManager Nav
+
+<PageTitle>Users · KargoCore</PageTitle>
+
+<div class="space-y-6">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50">Users</h1>
+            <p class="text-[13px] text-slate-500 dark:text-slate-400 mt-0.5">
+                Manage team members, assigned roles, and account status.
+            </p>
+        </div>
+
+        @if (AuthSession.HasPermission("user:create") || AuthSession.HasPermission("admin.users.create"))
+        {
+            <button type="button"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer self-start sm:self-auto"
+                    @onclick='() => Nav.NavigateTo("/admin/users/create")'>
+                <span>+ Create User</span>
+            </button>
+        }
+    </div>
+
+    <section class="bg-white dark:bg-[#141824] rounded-xl border border-slate-200/80 dark:border-slate-800/80 shadow-hairline overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-100 dark:border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+                <h2 class="text-[15px] font-bold text-slate-900 dark:text-slate-50">Team Members</h2>
+                <span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                    @FilteredUsers.Count Members
+                </span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <div class="relative">
+                    <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+                    </svg>
+                    <input type="text"
+                           class="pl-9 pr-3 py-1.5 rounded-lg bg-slate-50 dark:bg-[#0b0e17] border border-slate-200 dark:border-slate-700/80 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500 w-48"
+                           placeholder="Search users..."
+                           value="@_search"
+                           @oninput="OnSearchInput" />
+                </div>
+
+                <select class="px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-[#0b0e17] border border-slate-200 dark:border-slate-700/80 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
+                        value="@_statusFilter"
+                        @onchange="OnStatusChanged">
+                    <option value="all">Status: All</option>
+                    <option value="active">Status: Active</option>
+                    <option value="inactive">Status: Inactive</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="sh-table">
+                <thead>
+                    <tr>
+                        <th class="w-14">Sr.</th>
+                        <th>Member</th>
+                        <th>Email</th>
+                        <th>Role</th>
+                        <th>Warehouse</th>
+                        <th>Status</th>
+                        <th>Created</th>
+                        <th class="text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (_loading)
+                    {
+                        @for (var i = 0; i < 5; i++)
+                        {
+                            <tr class="animate-pulse">
+                                <td colspan="8"><div class="h-4 bg-slate-100 dark:bg-slate-800 rounded w-full"></div></td>
+                            </tr>
+                        }
+                    }
+                    else if (PagedUsers.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="8" class="py-12 text-center">
+                                <p class="text-xs font-medium text-slate-600 dark:text-slate-300">No team members found.</p>
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @for (var idx = 0; idx < PagedUsers.Count; idx++)
+                        {
+                            var user = PagedUsers[idx];
+                            var sr = ((SafePage - 1) * PageSize) + idx + 1;
+                            var initials = GetInitials(user.FullName, user.Username);
+                            var avatarBg = GetAvatarColor(user.Id);
+                            var cleanUsername = user.Username.Replace(" ", "");
+                            var isSelf = (AuthSession.User?.Id == user.Id) ||
+                                         string.Equals(AuthSession.User?.Username, user.Username, StringComparison.OrdinalIgnoreCase);
+
+                            <tr>
+                                <td class="font-mono text-xs text-slate-500 tabular-nums">@sr</td>
+                                <td>
+                                    <div class="flex items-center gap-3">
+                                        <span class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0 @avatarBg">
+                                            @initials
+                                        </span>
+                                        <div class="min-w-0">
+                                            <div class="font-semibold text-slate-900 dark:text-slate-100 truncate">@user.FullName</div>
+                                            <div class="text-[11px] text-slate-400 font-mono">@("@" + cleanUsername)</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="text-slate-600 dark:text-slate-300">@user.Email</td>
+                                <td>
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-500/15 border border-indigo-200/80 dark:border-indigo-500/30 text-[11px] font-medium text-indigo-700 dark:text-indigo-300">
+                                        @(string.IsNullOrWhiteSpace(user.RoleName) ? "Unassigned" : user.RoleName)
+                                    </span>
+                                </td>
+                                <td class="text-xs text-slate-500 dark:text-slate-400">
+                                    @(string.IsNullOrWhiteSpace(user.WarehouseName) ? "All Warehouses" : user.WarehouseName)
+                                </td>
+                                <td>
+                                    <StatusBadge Label="@(user.IsActive ? "Active" : "Inactive")" />
+                                </td>
+                                <td class="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">@user.CreatedAt.ToString("yyyy-MM-dd")</td>
+                                <td class="text-right">
+                                    <RowActionButtons DetailUrl="@($"/admin/users/{user.Id}")"
+                                                      EditUrl="@($"/admin/users/{user.Id}/edit")"
+                                                      DeleteUrl="@($"/admin/users/{user.Id}/delete")"
+                                                      CanRead="@AuthSession.HasPermission("user:view")"
+                                                      CanEdit="@(AuthSession.HasPermission("user:edit") || AuthSession.HasPermission("user:assign-role"))"
+                                                      CanDelete="@AuthSession.HasPermission("user:edit")"
+                                                      DisableEditDelete="@isSelf"
+                                                      DisabledTooltip="You cannot edit or delete your own account" />
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <PaginationBar CurrentPage="@SafePage"
+                       TotalCount="@FilteredUsers.Count"
+                       PageSize="@PageSize"
+                       OnPageChanged="p => _page = p" />
+    </section>
+</div>
+
+@code {
+    private const int PageSize = 5;
+    private bool _loading = true;
+    private string _search = string.Empty;
+    private string _statusFilter = "all";
+    private int _page = 1;
+
+    private List<UserListItemResponse> _users = [];
+
+    private IReadOnlyList<UserListItemResponse> FilteredUsers => _users
+        .Where(u => _statusFilter switch
+        {
+            "active" => u.IsActive,
+            "inactive" => !u.IsActive,
+            _ => true
+        })
+        .Where(u => string.IsNullOrWhiteSpace(_search) ||
+                    u.FullName.Contains(_search, StringComparison.OrdinalIgnoreCase) ||
+                    u.Username.Contains(_search, StringComparison.OrdinalIgnoreCase) ||
+                    u.Email.Contains(_search, StringComparison.OrdinalIgnoreCase) ||
+                    (u.RoleName?.Contains(_search, StringComparison.OrdinalIgnoreCase) ?? false))
+        .ToList();
+
+    private int TotalPages => Math.Max(1, (int)Math.Ceiling(FilteredUsers.Count / (double)PageSize));
+    private int SafePage => Math.Clamp(_page, 1, TotalPages);
+    private IReadOnlyList<UserListItemResponse> PagedUsers => FilteredUsers.Skip((SafePage - 1) * PageSize).Take(PageSize).ToList();
+
+    protected override async Task OnInitializedAsync() => await LoadDataAsync();
+
+    private async Task LoadDataAsync()
+    {
+        _loading = true;
+        try
+        {
+            await MasterData.EnsureLoadedAsync();
+            var usersRes = await WmsApi.GetUsersAsync(1, 200);
+            _users = usersRes.Data?.Items.ToList() ?? [];
+            _page = Math.Clamp(_page, 1, TotalPages);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void OnSearchInput(ChangeEventArgs e)
+    {
+        _search = e.Value?.ToString() ?? string.Empty;
+        _page = 1;
+    }
+
+    private void OnStatusChanged(ChangeEventArgs e)
+    {
+        _statusFilter = e.Value?.ToString() ?? "all";
+        _page = 1;
+    }
+
+    private static string GetInitials(string? fullName, string? username)
+    {
+        var source = !string.IsNullOrWhiteSpace(fullName) ? fullName : (username ?? "U");
+        var parts = source.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length >= 2
+            ? $"{char.ToUpperInvariant(parts[0][0])}{char.ToUpperInvariant(parts[1][0])}"
+            : source.Length >= 2 ? source[..2].ToUpperInvariant() : source.ToUpperInvariant();
+    }
+
+    private static string GetAvatarColor(int id) => (id % 5) switch
+    {
+        0 => "bg-indigo-600",
+        1 => "bg-emerald-600",
+        2 => "bg-amber-600",
+        3 => "bg-rose-600",
+        _ => "bg-sky-600"
+    };
+}

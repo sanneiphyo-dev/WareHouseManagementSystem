@@ -1,0 +1,153 @@
+@page "/products/create"
+@using System.ComponentModel.DataAnnotations
+@using WarehouseManagementSystem.Api.Features.MasterData
+@using WareHouseManagementSystem.App.Services
+@inject WmsApiClient WmsApi
+@inject MasterDataCacheService MasterData
+@inject ToastService Toast
+@inject NavigationManager Nav
+
+<PageTitle>Add Product · KargoCore</PageTitle>
+
+<EntityCardShell PageTitle="Add Product"
+                 Subtitle="Create a new SKU with category, base UOM, tracking mode, and reorder threshold."
+                 BackUrl="/products"
+                 AvatarText="SK"
+                 EntityTitle="@(string.IsNullOrWhiteSpace(_form.Name) ? "New Product SKU" : _form.Name)"
+                 CodeBadge="@(string.IsNullOrWhiteSpace(_form.Sku) ? null : _form.Sku.ToUpperInvariant())"
+                 EntitySubtitle="Catalog Registration">
+    <BodyContent>
+        <EditForm id="prod-create-form" Model="_form" OnValidSubmit="CreateAsync" class="space-y-5">
+            <DataAnnotationsValidator />
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-[1.15rem]">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">SKU <span class="text-[#E11D48]">*</span></label>
+                    <InputText @bind-Value="_form.Sku" placeholder="SKU-1009"
+                               class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm font-mono uppercase text-slate-900 dark:text-slate-100 focus:border-[#4F46E5] focus:ring-[3px] focus:ring-[#4F46E5]/12 focus:outline-none" />
+                    <ValidationMessage For="() => _form.Sku" class="text-xs text-[#E11D48] mt-1" />
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Product Name <span class="text-[#E11D48]">*</span></label>
+                    <InputText @bind-Value="_form.Name" placeholder="Industrial Barcode Scanner"
+                               class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#4F46E5] focus:ring-[3px] focus:ring-[#4F46E5]/12 focus:outline-none" />
+                    <ValidationMessage For="() => _form.Name" class="text-xs text-[#E11D48] mt-1" />
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Barcode</label>
+                    <InputText @bind-Value="_form.Barcode" placeholder="8850123456789"
+                               class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm font-mono text-slate-900 dark:text-slate-100 focus:border-[#4F46E5] focus:ring-[3px] focus:ring-[#4F46E5]/12 focus:outline-none" />
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Category</label>
+                    <select @bind="_form.CategoryIdStr"
+                            class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#4F46E5] focus:ring-[3px] focus:ring-[#4F46E5]/12 focus:outline-none">
+                        <option value="">-- Uncategorized --</option>
+                        @foreach (var c in MasterData.Categories)
+                        {
+                            <option value="@c.Id">@c.Name</option>
+                        }
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Base UOM <span class="text-[#E11D48]">*</span></label>
+                    <InputSelect @bind-Value="_form.BaseUomId"
+                                 class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#4F46E5] focus:ring-[3px] focus:ring-[#4F46E5]/12 focus:outline-none">
+                        <option value="0">-- Select UOM --</option>
+                        @foreach (var u in MasterData.Uoms)
+                        {
+                            <option value="@u.Id">@u.Code - @u.Name</option>
+                        }
+                    </InputSelect>
+                    <ValidationMessage For="() => _form.BaseUomId" class="text-xs text-[#E11D48] mt-1" />
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Tracking Type</label>
+                    <InputSelect @bind-Value="_form.TrackingType"
+                                 class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#4F46E5] focus:ring-[3px] focus:ring-[#4F46E5]/12 focus:outline-none">
+                        <option value="NONE">Standard (NONE)</option>
+                        <option value="BATCH">Batch / FEFO (BATCH)</option>
+                        <option value="SERIAL">Serial Number (SERIAL)</option>
+                    </InputSelect>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Reorder Level</label>
+                    <InputNumber @bind-Value="_form.ReorderLevel"
+                                 class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#4F46E5] focus:ring-[3px] focus:ring-[#4F46E5]/12 focus:outline-none" />
+                </div>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(_error))
+            {
+                <div class="p-3 rounded-lg bg-[#FFE4E6] dark:bg-rose-500/10 text-xs font-medium text-[#BE123C] dark:text-rose-400">@_error</div>
+            }
+        </EditForm>
+    </BodyContent>
+
+    <FooterLeft>
+        <a href="/products"
+           class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-white dark:bg-[#141824] border border-[#CBD5E1] dark:border-slate-700 text-xs font-semibold text-[#334155] dark:text-slate-200 hover:bg-[#F1F5F9] dark:hover:bg-slate-800 transition-colors">
+            <span>← Back</span>
+        </a>
+    </FooterLeft>
+
+    <FooterRight>
+        <button type="submit" form="prod-create-form" disabled="@_busy"
+                class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-60 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer">
+            <span>@(_busy ? "Creating..." : "Create Product")</span>
+        </button>
+    </FooterRight>
+</EntityCardShell>
+
+@code {
+    private readonly ProductCreateModel _form = new();
+    private string? _error;
+    private bool _busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await MasterData.EnsureLoadedAsync();
+        if (MasterData.Uoms.Count > 0)
+            _form.BaseUomId = MasterData.Uoms[0].Id;
+    }
+
+    private async Task CreateAsync()
+    {
+        _error = null;
+        if (_form.BaseUomId <= 0) { _error = "Base UOM is required."; return; }
+        _busy = true;
+        try
+        {
+            var res = await WmsApi.CreateProductAsync(new CreateProductRequest
+            {
+                Sku = _form.Sku.Trim().ToUpperInvariant(),
+                Name = _form.Name.Trim(),
+                Barcode = string.IsNullOrWhiteSpace(_form.Barcode) ? null : _form.Barcode.Trim(),
+                CategoryId = int.TryParse(_form.CategoryIdStr, out var cid) ? cid : null,
+                BaseUomId = _form.BaseUomId,
+                TrackingType = _form.TrackingType,
+                ReorderLevel = _form.ReorderLevel
+            });
+            if (res.IsSuccess)
+            {
+                await MasterData.RefreshCatalogAsync();
+                Toast.Show("Product created.");
+                Nav.NavigateTo("/products");
+            }
+            else _error = res.Message ?? "Failed to create product.";
+        }
+        finally { _busy = false; }
+    }
+
+    private sealed class ProductCreateModel
+    {
+        [Required(ErrorMessage = "SKU is required.")]
+        public string Sku { get; set; } = string.Empty;
+        [Required(ErrorMessage = "Product name is required.")]
+        public string Name { get; set; } = string.Empty;
+        public string? Barcode { get; set; }
+        public string CategoryIdStr { get; set; } = string.Empty;
+        [Range(1, int.MaxValue, ErrorMessage = "Base UOM is required.")]
+        public int BaseUomId { get; set; }
+        public string TrackingType { get; set; } = "NONE";
+        public decimal ReorderLevel { get; set; } = 50m;
+    }
+}

@@ -1,0 +1,178 @@
+@page "/products"
+@using WarehouseManagementSystem.Api.Features.MasterData
+@using WareHouseManagementSystem.App.Components.UI
+@using WareHouseManagementSystem.App.Services
+@inject MasterDataCacheService MasterData
+@inject AuthSessionService AuthSession
+@inject NavigationManager Nav
+
+<PageTitle>Products &amp; SKUs · KargoCore</PageTitle>
+
+<div class="space-y-5">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50">Products &amp; SKUs</h1>
+            <p class="text-[13px] text-slate-500 dark:text-slate-400 mt-0.5">
+                Manage SKU catalog, barcodes, tracking policies (NONE / BATCH / SERIAL), and reorder levels.
+            </p>
+        </div>
+
+        <button type="button"
+                disabled="@(!CanManage)"
+                class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-50 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                @onclick='() => Nav.NavigateTo("/products/create")'>
+            <span>+ Add Product</span>
+        </button>
+    </div>
+
+    <section class="bg-white dark:bg-[#141824] rounded-xl border border-slate-200/80 dark:border-slate-800/80 shadow-hairline overflow-hidden">
+        <div class="p-4 border-b border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-2.5">
+            <div class="flex flex-wrap items-center gap-2 flex-1">
+                <input type="text"
+                       aria-label="Search products"
+                       placeholder="Search SKU, barcode, or product name…"
+                       class="w-full max-w-xs px-3 py-1.5 rounded-lg bg-white dark:bg-[#0f1320] border border-slate-200 dark:border-slate-700/80 text-xs text-slate-900 dark:text-slate-100"
+                       value="@_search"
+                       @oninput="OnSearchInput" />
+
+                <select aria-label="Filter by category"
+                        class="px-3 py-1.5 rounded-lg bg-white dark:bg-[#0f1320] border border-slate-200 dark:border-slate-700/80 text-xs font-medium text-slate-700 dark:text-slate-200"
+                        value="@_categoryFilter"
+                        @onchange="OnCategoryChanged">
+                    <option value="0">Category: All</option>
+                    @foreach (var c in _categories)
+                    {
+                        <option value="@c.Id">@c.Name</option>
+                    }
+                </select>
+            </div>
+            <span class="text-xs text-slate-500 dark:text-slate-400 tabular-nums">@FilteredProducts.Count SKUs</span>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="sh-table">
+                <thead>
+                    <tr>
+                        <th class="w-14">Sr.</th>
+                        <th>SKU</th>
+                        <th>Product Name</th>
+                        <th>Barcode</th>
+                        <th>Category</th>
+                        <th>UOM</th>
+                        <th>Tracking</th>
+                        <th class="text-right">Reorder</th>
+                        <th>Status</th>
+                        <th class="text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (_loading)
+                    {
+                        @for (var i = 0; i < 5; i++)
+                        {
+                            <tr class="animate-pulse"><td colspan="10"><div class="h-4 bg-slate-100 dark:bg-slate-800 rounded w-full"></div></td></tr>
+                        }
+                    }
+                    else if (PagedProducts.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="10" class="py-12 text-center">
+                                <p class="text-xs font-medium text-slate-600 dark:text-slate-300">No products match your search.</p>
+                                <button type="button" class="mt-3 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium cursor-pointer" @onclick="ResetFilters">Reset Filters</button>
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @for (var idx = 0; idx < PagedProducts.Count; idx++)
+                        {
+                            var p = PagedProducts[idx];
+                            var sr = ((SafePage - 1) * PageSize) + idx + 1;
+                            var catName = p.CategoryId.HasValue ? _categories.FirstOrDefault(c => c.Id == p.CategoryId.Value)?.Name ?? "—" : "—";
+                            var uomCode = _uoms.FirstOrDefault(u => u.Id == p.BaseUomId)?.Code ?? "PCS";
+                            <tr>
+                                <td class="font-mono text-xs text-slate-500 tabular-nums">@sr</td>
+                                <td class="font-mono font-semibold text-xs text-slate-800 dark:text-slate-200 whitespace-nowrap">@p.Sku</td>
+                                <td class="font-medium text-slate-900 dark:text-slate-100">@p.Name</td>
+                                <td class="font-mono text-xs text-slate-500">@(p.Barcode ?? "—")</td>
+                                <td class="text-slate-600 dark:text-slate-300">@catName</td>
+                                <td class="font-mono text-xs">@uomCode</td>
+                                <td><ShadcnBadge Variant="@(p.TrackingType == "SERIAL" ? "info" : p.TrackingType == "BATCH" ? "warning" : "neutral")">@p.TrackingType</ShadcnBadge></td>
+                                <td class="text-right tabular-nums">@p.ReorderLevel.ToString("#,##0")</td>
+                                <td><StatusBadge Label="@(p.IsActive ? "Active" : "Inactive")" /></td>
+                                <td class="text-right">
+                                    <RowActionButtons DetailUrl="@($"/products/{p.Id}")"
+                                                      EditUrl="@($"/products/{p.Id}/edit")"
+                                                      DeleteUrl="@($"/products/{p.Id}/delete")"
+                                                      CanRead="@AuthSession.HasPermission("product:view")"
+                                                      CanEdit="@CanManage"
+                                                      CanDelete="@CanManage" />
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <PaginationBar CurrentPage="@SafePage"
+                       TotalCount="@FilteredProducts.Count"
+                       PageSize="@PageSize"
+                       OnPageChanged="p => _page = p" />
+    </section>
+</div>
+
+@code {
+    private const int PageSize = 5;
+    private IReadOnlyList<ProductResponse> _products = [];
+    private IReadOnlyList<CategoryResponse> _categories = [];
+    private IReadOnlyList<UomResponse> _uoms = [];
+    private string _search = string.Empty;
+    private int _categoryFilter;
+    private int _page = 1;
+    private bool _loading = true;
+
+    private bool CanManage => AuthSession.HasPermission("product:manage");
+
+    private List<ProductResponse> FilteredProducts => _products
+        .Where(p =>
+            (_categoryFilter == 0 || p.CategoryId == _categoryFilter) &&
+            (string.IsNullOrWhiteSpace(_search) ||
+             p.Sku.Contains(_search, StringComparison.OrdinalIgnoreCase) ||
+             p.Name.Contains(_search, StringComparison.OrdinalIgnoreCase) ||
+             (p.Barcode?.Contains(_search, StringComparison.OrdinalIgnoreCase) ?? false)))
+        .ToList();
+
+    private int TotalPages => Math.Max(1, (int)Math.Ceiling(FilteredProducts.Count / (double)PageSize));
+    private int SafePage => Math.Clamp(_page, 1, TotalPages);
+    private List<ProductResponse> PagedProducts => FilteredProducts.Skip((SafePage - 1) * PageSize).Take(PageSize).ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _loading = true;
+        await MasterData.EnsureLoadedAsync();
+        _products = MasterData.Products;
+        _categories = MasterData.Categories;
+        _uoms = MasterData.Uoms;
+        _loading = false;
+    }
+
+    private void OnSearchInput(ChangeEventArgs e)
+    {
+        _search = e.Value?.ToString() ?? string.Empty;
+        _page = 1;
+    }
+
+    private void OnCategoryChanged(ChangeEventArgs e)
+    {
+        _categoryFilter = int.TryParse(e.Value?.ToString(), out var c) ? c : 0;
+        _page = 1;
+    }
+
+    private void ResetFilters()
+    {
+        _search = string.Empty;
+        _categoryFilter = 0;
+        _page = 1;
+    }
+}

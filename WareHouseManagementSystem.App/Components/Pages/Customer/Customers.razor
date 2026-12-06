@@ -1,0 +1,136 @@
+@page "/customers"
+@using WarehouseManagementSystem.Api.Features.MasterData
+@using WareHouseManagementSystem.App.Components.UI
+@using WareHouseManagementSystem.App.Services
+@inject MasterDataCacheService MasterData
+@inject AuthSessionService AuthSession
+@inject NavigationManager Nav
+
+<PageTitle>Customers · KargoCore</PageTitle>
+
+<div class="space-y-5">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50">Customers</h1>
+            <p class="text-[13px] text-slate-500 dark:text-slate-400 mt-0.5">
+                Manage outbound customer accounts and verified shipping destinations.
+            </p>
+        </div>
+
+        <button type="button"
+                disabled="@(!CanManage)"
+                class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-50 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                @onclick='() => Nav.NavigateTo("/customers/create")'>
+            <span>+ Add Customer</span>
+        </button>
+    </div>
+
+    <section class="bg-white dark:bg-[#141824] rounded-xl border border-slate-200/80 dark:border-slate-800/80 shadow-hairline overflow-hidden">
+        <div class="p-4 border-b border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-2.5">
+            <input type="text"
+                   aria-label="Search customers"
+                   placeholder="Search customer code, name, or email…"
+                   class="w-full max-w-xs px-3 py-1.5 rounded-lg bg-white dark:bg-[#0f1320] border border-slate-200 dark:border-slate-700/80 text-xs text-slate-900 dark:text-slate-100"
+                   value="@_search"
+                   @oninput="OnSearchInput" />
+            <span class="text-xs text-slate-500 dark:text-slate-400 tabular-nums">@FilteredCustomers.Count customers</span>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="sh-table">
+                <thead>
+                    <tr>
+                        <th class="w-14">Sr.</th>
+                        <th>Code</th>
+                        <th>Customer Name</th>
+                        <th>Phone</th>
+                        <th>Email</th>
+                        <th>Shipping Address</th>
+                        <th>Status</th>
+                        <th class="text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (_loading)
+                    {
+                        @for (var i = 0; i < 5; i++)
+                        {
+                            <tr class="animate-pulse"><td colspan="8"><div class="h-4 bg-slate-100 dark:bg-slate-800 rounded w-full"></div></td></tr>
+                        }
+                    }
+                    else if (PagedCustomers.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="8" class="py-12 text-center text-xs text-slate-500">No customers found.</td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @for (var idx = 0; idx < PagedCustomers.Count; idx++)
+                        {
+                            var c = PagedCustomers[idx];
+                            var sr = ((SafePage - 1) * PageSize) + idx + 1;
+                            <tr>
+                                <td class="font-mono text-xs text-slate-500 tabular-nums">@sr</td>
+                                <td class="font-mono font-semibold text-xs text-slate-800 dark:text-slate-200 whitespace-nowrap">@c.Code</td>
+                                <td class="font-medium text-slate-900 dark:text-slate-100">@c.Name</td>
+                                <td class="text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">@(c.Phone ?? "—")</td>
+                                <td class="text-xs text-slate-600 dark:text-slate-300">@(c.Email ?? "—")</td>
+                                <td class="text-xs text-slate-500 max-w-xs truncate">@(c.ShippingAddress ?? "—")</td>
+                                <td><StatusBadge Label="@(c.IsActive ? "Active" : "Inactive")" /></td>
+                                <td class="text-right">
+                                    <RowActionButtons DetailUrl="@($"/customers/{c.Id}")"
+                                                      EditUrl="@($"/customers/{c.Id}/edit")"
+                                                      DeleteUrl="@($"/customers/{c.Id}/delete")"
+                                                      CanRead="@AuthSession.HasPermission("customer:view")"
+                                                      CanEdit="@CanManage"
+                                                      CanDelete="@CanManage" />
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <PaginationBar CurrentPage="@SafePage"
+                       TotalCount="@FilteredCustomers.Count"
+                       PageSize="@PageSize"
+                       OnPageChanged="p => _page = p" />
+    </section>
+</div>
+
+@code {
+    private const int PageSize = 5;
+    private IReadOnlyList<CustomerResponse> _customers = [];
+    private string _search = string.Empty;
+    private int _page = 1;
+    private bool _loading = true;
+
+    private bool CanManage => AuthSession.HasPermission("customer:manage");
+
+    private List<CustomerResponse> FilteredCustomers => _customers
+        .Where(c => string.IsNullOrWhiteSpace(_search) ||
+                    c.Code.Contains(_search, StringComparison.OrdinalIgnoreCase) ||
+                    c.Name.Contains(_search, StringComparison.OrdinalIgnoreCase) ||
+                    (c.Email?.Contains(_search, StringComparison.OrdinalIgnoreCase) ?? false))
+        .ToList();
+
+    private int TotalPages => Math.Max(1, (int)Math.Ceiling(FilteredCustomers.Count / (double)PageSize));
+    private int SafePage => Math.Clamp(_page, 1, TotalPages);
+    private List<CustomerResponse> PagedCustomers => FilteredCustomers.Skip((SafePage - 1) * PageSize).Take(PageSize).ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _loading = true;
+        await MasterData.EnsureLoadedAsync();
+        _customers = MasterData.Customers;
+        _loading = false;
+    }
+
+    private void OnSearchInput(ChangeEventArgs e)
+    {
+        _search = e.Value?.ToString() ?? string.Empty;
+        _page = 1;
+    }
+}

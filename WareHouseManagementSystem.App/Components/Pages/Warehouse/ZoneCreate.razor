@@ -1,0 +1,128 @@
+@page "/zones/create"
+@using System.ComponentModel.DataAnnotations
+@using WarehouseManagementSystem.Api.Features.Warehouse
+@using WareHouseManagementSystem.App.Services
+@inject WmsApiClient WmsApi
+@inject MasterDataCacheService MasterData
+@inject ToastService Toast
+@inject NavigationManager Nav
+
+<PageTitle>Add Zone · KargoCore</PageTitle>
+
+<EntityCardShell PageTitle="Add Zone"
+                 Subtitle="Create a storage, receiving, shipping, or cold-chain zone."
+                 BackUrl="/zones"
+                 AvatarText="ZN"
+                 EntityTitle="@(string.IsNullOrWhiteSpace(_form.Name) ? "New Zone" : _form.Name)"
+                 CodeBadge="@(string.IsNullOrWhiteSpace(_form.Code) ? null : _form.Code.ToUpperInvariant())"
+                 EntitySubtitle="Zone Configuration">
+    <BodyContent>
+        <EditForm id="zone-create-form" Model="_form" OnValidSubmit="CreateAsync" class="space-y-5">
+            <DataAnnotationsValidator />
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-[1.15rem]">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Warehouse <span class="text-[#E11D48]">*</span></label>
+                    <InputSelect @bind-Value="_form.WarehouseId"
+                                 class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#4F46E5] focus:ring-[3px] focus:ring-[#4F46E5]/12 focus:outline-none">
+                        <option value="0">-- Select Warehouse --</option>
+                        @foreach (var w in MasterData.Warehouses)
+                        {
+                            <option value="@w.Id">@w.Code - @w.Name</option>
+                        }
+                    </InputSelect>
+                    <ValidationMessage For="() => _form.WarehouseId" class="text-xs text-[#E11D48] mt-1" />
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Zone Code <span class="text-[#E11D48]">*</span></label>
+                    <InputText @bind-Value="_form.Code" placeholder="ZN-A01"
+                               class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm font-mono uppercase text-slate-900 dark:text-slate-100 focus:border-[#4F46E5] focus:ring-[3px] focus:ring-[#4F46E5]/12 focus:outline-none" />
+                    <ValidationMessage For="() => _form.Code" class="text-xs text-[#E11D48] mt-1" />
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Zone Name <span class="text-[#E11D48]">*</span></label>
+                    <InputText @bind-Value="_form.Name" placeholder="High-Bay Bulk Storage"
+                               class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#4F46E5] focus:ring-[3px] focus:ring-[#4F46E5]/12 focus:outline-none" />
+                    <ValidationMessage For="() => _form.Name" class="text-xs text-[#E11D48] mt-1" />
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Zone Type <span class="text-[#E11D48]">*</span></label>
+                    <InputSelect @bind-Value="_form.ZoneType"
+                                 class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#4F46E5] focus:ring-[3px] focus:ring-[#4F46E5]/12 focus:outline-none">
+                        <option value="STORAGE">Storage</option>
+                        <option value="RECEIVING">Receiving</option>
+                        <option value="SHIPPING">Shipping</option>
+                        <option value="COLD">Cold Chain</option>
+                        <option value="QUARANTINE">Quarantine</option>
+                    </InputSelect>
+                </div>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(_error))
+            {
+                <div class="p-3 rounded-lg bg-[#FFE4E6] dark:bg-rose-500/10 text-xs font-medium text-[#BE123C] dark:text-rose-400">@_error</div>
+            }
+        </EditForm>
+    </BodyContent>
+
+    <FooterLeft>
+        <a href="/zones"
+           class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-white dark:bg-[#141824] border border-[#CBD5E1] dark:border-slate-700 text-xs font-semibold text-[#334155] dark:text-slate-200 hover:bg-[#F1F5F9] dark:hover:bg-slate-800 transition-colors">
+            <span>← Back</span>
+        </a>
+    </FooterLeft>
+
+    <FooterRight>
+        <button type="submit" form="zone-create-form" disabled="@_busy"
+                class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-60 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer">
+            <span>@(_busy ? "Creating..." : "Create Zone")</span>
+        </button>
+    </FooterRight>
+</EntityCardShell>
+
+@code {
+    private readonly ZoneCreateModel _form = new();
+    private string? _error;
+    private bool _busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await MasterData.EnsureLoadedAsync();
+        if (MasterData.Warehouses.Count > 0)
+            _form.WarehouseId = MasterData.Warehouses[0].Id;
+    }
+
+    private async Task CreateAsync()
+    {
+        _error = null;
+        if (_form.WarehouseId <= 0) { _error = "Please select a warehouse."; return; }
+        _busy = true;
+        try
+        {
+            var res = await WmsApi.CreateZoneAsync(new CreateZoneRequest
+            {
+                WarehouseId = _form.WarehouseId,
+                Code = _form.Code.Trim().ToUpperInvariant(),
+                Name = _form.Name.Trim(),
+                ZoneType = _form.ZoneType
+            });
+            if (res.IsSuccess)
+            {
+                await MasterData.RefreshWarehousesAsync();
+                Toast.Show("Zone created.");
+                Nav.NavigateTo("/zones");
+            }
+            else _error = res.Message ?? "Failed to create zone.";
+        }
+        finally { _busy = false; }
+    }
+
+    private sealed class ZoneCreateModel
+    {
+        [Range(1, int.MaxValue, ErrorMessage = "Please select a warehouse.")]
+        public int WarehouseId { get; set; }
+        [Required(ErrorMessage = "Zone code is required.")]
+        public string Code { get; set; } = string.Empty;
+        [Required(ErrorMessage = "Zone name is required.")]
+        public string Name { get; set; } = string.Empty;
+        public string ZoneType { get; set; } = "STORAGE";
+    }
+}
