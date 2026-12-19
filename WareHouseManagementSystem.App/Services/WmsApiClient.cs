@@ -252,18 +252,39 @@ public class WmsApiClient(
             using var req = new HttpRequestMessage(method, url) { Content = content };
             req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", authSession.AccessToken);
 
-            var response = await client.SendAsync(req, ct);
+            using var response = await client.SendAsync(req, ct);
+            if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+            {
+                return Result<T>.Unauthorized();
+            }
+
             if (response.StatusCode == System.Net.HttpStatusCode.Forbidden)
             {
                 return Result<T>.Forbidden();
             }
 
-            var result = await response.Content.ReadFromJsonAsync<Result<T>>(ct);
-            return result ?? Result<T>.SystemError($"Request failed ({(int)response.StatusCode}).");
+            if (response.Content.Headers.ContentLength == 0)
+            {
+                return Result<T>.SystemError($"Request failed ({(int)response.StatusCode}).");
+            }
+
+            try
+            {
+                var result = await response.Content.ReadFromJsonAsync<Result<T>>(ct);
+                return result ?? Result<T>.SystemError($"Request failed ({(int)response.StatusCode}).");
+            }
+            catch (System.Text.Json.JsonException)
+            {
+                return Result<T>.SystemError($"Unexpected response from server ({(int)response.StatusCode}).");
+            }
         }
-        catch (Exception ex)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            return Result<T>.SystemError(ex.Message);
+            throw;
+        }
+        catch (Exception)
+        {
+            return Result<T>.SystemError("Unable to reach the server. Please try again.");
         }
     }
 }

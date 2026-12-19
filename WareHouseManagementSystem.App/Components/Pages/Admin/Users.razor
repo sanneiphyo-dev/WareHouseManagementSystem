@@ -6,6 +6,7 @@
 @inject WmsApiClient WmsApi
 @inject MasterDataCacheService MasterData
 @inject AuthSessionService AuthSession
+@inject ToastService Toast
 @inject NavigationManager Nav
 
 <PageTitle>Users · KargoCore</PageTitle>
@@ -133,10 +134,10 @@
                                 <td class="text-right">
                                     <RowActionButtons DetailUrl="@($"/admin/users/{user.Id}")"
                                                       EditUrl="@($"/admin/users/{user.Id}/edit")"
-                                                      DeleteUrl="@($"/admin/users/{user.Id}/delete")"
                                                       CanRead="@AuthSession.HasPermission("user:view")"
                                                       CanEdit="@(AuthSession.HasPermission("user:edit") || AuthSession.HasPermission("user:assign-role"))"
                                                       CanDelete="@AuthSession.HasPermission("user:edit")"
+                                                      OnDeleteClick="() => OpenDeleteModal(user)"
                                                       DisableEditDelete="@isSelf"
                                                       DisabledTooltip="You cannot edit or delete your own account" />
                                 </td>
@@ -153,6 +154,14 @@
                        OnPageChanged="p => _page = p" />
     </section>
 </div>
+
+<ConfirmDeleteModal IsOpen="@(_deleteTarget is not null)"
+                    Title="Delete User"
+                    Message="@($"Are you sure you want to delete {_deleteTarget?.FullName ?? "this user"}? This action cannot be undone.")"
+                    ErrorMessage="@_deleteError"
+                    IsBusy="@_deleting"
+                    OnCancel="CloseDeleteModal"
+                    OnConfirm="ConfirmDeleteAsync" />
 
 @code {
     private const int PageSize = 5;
@@ -218,6 +227,46 @@
         return parts.Length >= 2
             ? $"{char.ToUpperInvariant(parts[0][0])}{char.ToUpperInvariant(parts[1][0])}"
             : source.Length >= 2 ? source[..2].ToUpperInvariant() : source.ToUpperInvariant();
+    }
+
+    private UserListItemResponse? _deleteTarget;
+    private bool _deleting;
+    private string? _deleteError;
+
+    private void OpenDeleteModal(UserListItemResponse user)
+    {
+        _deleteError = null;
+        _deleteTarget = user;
+    }
+
+    private void CloseDeleteModal()
+    {
+        if (_deleting) return;
+        _deleteTarget = null;
+        _deleteError = null;
+    }
+
+    private async Task ConfirmDeleteAsync()
+    {
+        if (_deleteTarget is null) return;
+        _deleting = true;
+        _deleteError = null;
+        try
+        {
+            var res = await WmsApi.DeleteUserAsync(_deleteTarget.Id);
+            if (res.IsSuccess)
+            {
+                _deleteTarget = null;
+                Toast.Show("User deleted.");
+                await LoadDataAsync();
+                if (_page > TotalPages) _page = TotalPages;
+            }
+            else
+            {
+                _deleteError = res.Message ?? "Failed to delete user.";
+            }
+        }
+        finally { _deleting = false; }
     }
 
     private static string GetAvatarColor(int id) => (id % 5) switch

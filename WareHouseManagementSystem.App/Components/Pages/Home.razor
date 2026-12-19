@@ -1,4 +1,4 @@
-ï»¿@page "/"
+@page "/"
 @implements IDisposable
 @using System.Globalization
 @using Microsoft.JSInterop
@@ -15,7 +15,7 @@
 @inject NavigationManager Navigation
 @inject IJSRuntime JS
 
-<PageTitle>Overview Â· ApexWMS</PageTitle>
+<PageTitle>Overview · KargoCore</PageTitle>
 
 <div class="space-y-5">
     <!-- Page Header -->
@@ -80,7 +80,7 @@
                 <div class="mt-2 flex items-center gap-2">
                     <span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">+@_warehouses.Count(w => w.IsActive) active</span>
                 </div>
-                <p class="mt-2.5 text-[11px] text-slate-400 dark:text-slate-500">@_warehouses.Count(w => w.IsActive) Active â€¢ @_supplierCount Suppliers</p>
+                <p class="mt-2.5 text-[11px] text-slate-400 dark:text-slate-500">@_warehouses.Count(w => w.IsActive) Active • @_supplierCount Suppliers</p>
             </div>
 
             <div class="bg-white dark:bg-[#141824] rounded-xl border border-slate-200/80 dark:border-slate-800/80 p-5 shadow-hairline">
@@ -135,7 +135,7 @@
                 <div class="mt-2 text-2xl sm:text-[28px] font-bold tracking-tight tabular-nums text-slate-900 dark:text-slate-50">@alertCount</div>
                 <div class="mt-2 flex items-center gap-2">
                     <span class="px-2 py-0.5 rounded-full text-[11px] font-medium @(alertCount > 0 ? "bg-amber-500/15 text-amber-600 dark:text-amber-400" : "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400")">
-                        @(alertCount > 0 ? $"{_lowStockAlerts.Count} Low â€¢ {_expiringBatches.Count} FEFO" : "All Healthy")
+                        @(alertCount > 0 ? $"{_lowStockAlerts.Count} Low • {_expiringBatches.Count} FEFO" : "All Healthy")
                     </span>
                 </div>
                 <p class="mt-2.5 text-[11px] text-slate-400 dark:text-slate-500">Reorder threshold reached</p>
@@ -150,7 +150,7 @@
                     <div class="flex flex-wrap items-start justify-between gap-3 mb-4">
                         <div>
                             <h2 class="text-[15px] font-semibold text-slate-900 dark:text-slate-100">Throughput Trends: Inbound vs Outbound</h2>
-                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Daily operations throughput (pallets/units processed) â€¢ @DateRangeLabel</p>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Daily operations throughput (pallets/units processed) • @DateRangeLabel</p>
                         </div>
                         <div class="inline-flex p-0.5 rounded-lg bg-slate-100 dark:bg-[#0f1320] border border-slate-200/80 dark:border-slate-800">
                             @foreach (var p in new[] { "Day", "Week", "Month" })
@@ -275,8 +275,8 @@
                     var peakPoint = _dailySeries.OrderByDescending(d => d.Inbound + d.Outbound).FirstOrDefault();
                 }
                 <div class="pt-3.5 mt-3 border-t border-slate-100 dark:border-slate-800/80 text-xs text-slate-500 dark:text-slate-400">
-                    Peak Throughput: <span class="font-semibold text-slate-800 dark:text-slate-200 tabular-nums">@((peakPoint?.Inbound ?? 0).ToString("#,##0")) units</span> on @(peakPoint?.Label ?? "â€”")
-                    <span class="mx-2">â€¢</span>
+                    Peak Throughput: <span class="font-semibold text-slate-800 dark:text-slate-200 tabular-nums">@((peakPoint?.Inbound ?? 0).ToString("#,##0")) units</span> on @(peakPoint?.Label ?? "—")
+                    <span class="mx-2">•</span>
                     Avg Cycle Time: <span class="font-semibold text-slate-800 dark:text-slate-200">14.2 min</span>
                 </div>
             </section>
@@ -299,7 +299,7 @@
                                     <span class="font-medium text-slate-700 dark:text-slate-200 truncate">@wh.Name</span>
                                     <div class="flex items-center gap-2 shrink-0">
                                         <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold tabular-nums @badgeClass">@pct.ToString("0.0")%</span>
-                                        <span class="text-[11px] text-slate-400 tabular-nums">@usedM3.ToString("#,##0") / @capM3.ToString("#,##0") mÂ³</span>
+                                        <span class="text-[11px] text-slate-400 tabular-nums">@usedM3.ToString("#,##0") / @capM3.ToString("#,##0") m³</span>
                                     </div>
                                 </div>
                                 <div class="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
@@ -334,7 +334,7 @@
                                 <div class="flex items-center justify-between gap-2.5 text-xs">
                                     <div class="flex items-center gap-2 min-w-0">
                                         <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold shrink-0 @tagClass">@tagLabel</span>
-                                        <span class="truncate text-slate-700 dark:text-slate-300">@move.ReferenceType #@move.ReferenceId Â· @prodName (@move.Quantity.ToString("#,##0"))</span>
+                                        <span class="truncate text-slate-700 dark:text-slate-300">@move.ReferenceType #@move.ReferenceId · @prodName (@move.Quantity.ToString("#,##0"))</span>
                                     </div>
                                     <span class="text-[11px] text-slate-400 shrink-0 tabular-nums">@FormatRelativeTime(move.CreatedAt)</span>
                                 </div>
@@ -563,7 +563,7 @@
                   $"DesignatedBins,{_totalLocationsCount}\n" +
                   $"AvailableUnits,{_totalAvailableUnits}\n" +
                   $"ReservedUnits,{_totalReservedUnits}\n";
-        await JS.InvokeVoidAsync("wmsSidebar.downloadCsv", "apexwms-overview.csv", csv);
+        await JS.InvokeVoidAsync("wmsSidebar.downloadCsv", "KargoCore-overview.csv", csv);
         Toast.Show("Exported overview telemetry to CSV.");
     }
 

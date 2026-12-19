@@ -13,7 +13,7 @@
 @inject ToastService Toast
 @inject IJSRuntime JS
 
-<PageTitle>Warehouses · ApexWMS</PageTitle>
+<PageTitle>Warehouses · KargoCore</PageTitle>
 
 <div class="space-y-5">
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -107,12 +107,6 @@
                     <thead>
                         <tr>
                             <th class="w-14">Sr.</th>
-                            <th class="w-10">
-                                <input type="checkbox"
-                                       class="w-3.5 h-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
-                                       checked="@IsAllSelected"
-                                       @onchange="ToggleSelectAll" />
-                            </th>
                             <th>Code</th>
                             <th>Warehouse Name</th>
                             <th>Region</th>
@@ -129,14 +123,14 @@
                             @for (var i = 0; i < 5; i++)
                             {
                                 <tr class="animate-pulse">
-                                    <td colspan="10"><div class="h-4 bg-slate-100 dark:bg-slate-800 rounded w-full"></div></td>
+                                    <td colspan="9"><div class="h-4 bg-slate-100 dark:bg-slate-800 rounded w-full"></div></td>
                                 </tr>
                             }
                         }
                         else if (PagedWarehouses.Count == 0)
                         {
                             <tr>
-                                <td colspan="10" class="py-12 text-center">
+                                <td colspan="9" class="py-12 text-center">
                                     <p class="text-xs font-medium text-slate-600 dark:text-slate-300">No warehouses match your current filters.</p>
                                     <div class="mt-3 flex items-center justify-center gap-2">
                                         <button type="button" class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer" @onclick="ResetFilters">Reset Filters</button>
@@ -154,20 +148,13 @@
                             {
                                 var wh = PagedWarehouses[idx];
                                 var sr = ((SafePage - 1) * PageSize) + idx + 1;
-                                var selected = _selectedIds.Contains(wh.Id);
                                 var zoneCount = _zoneCounts.GetValueOrDefault(wh.Id, 0);
                                 var cap = GetCapacityM3(wh);
                                 var util = GetUtilization(wh);
                                 var region = InferRegion(wh);
 
-                                <tr class="transition-colors @(selected ? "bg-indigo-50/40 dark:bg-indigo-500/5" : "")">
+                                <tr class="transition-colors">
                                     <td class="font-mono text-xs text-slate-500 tabular-nums">@sr</td>
-                                    <td @onclick:stopPropagation="true">
-                                        <input type="checkbox"
-                                               class="w-3.5 h-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
-                                               checked="@selected"
-                                               @onchange="() => ToggleRowSelection(wh.Id)" />
-                                    </td>
                                     <td class="font-mono text-xs font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">@wh.Code</td>
                                     <td class="font-medium text-slate-900 dark:text-slate-100">@wh.Name</td>
                                     <td class="text-slate-600 dark:text-slate-300">@region</td>
@@ -199,10 +186,10 @@
                                     <td class="text-right" @onclick:stopPropagation="true">
                                         <RowActionButtons DetailUrl="@($"/warehouses/{wh.Id}")"
                                                           EditUrl="@($"/warehouses/{wh.Id}/edit")"
-                                                          DeleteUrl="@($"/warehouses/{wh.Id}/delete")"
                                                           CanRead="@AuthSession.HasPermission("warehouse:view")"
                                                           CanEdit="@AuthSession.HasPermission("warehouse:manage")"
-                                                          CanDelete="@AuthSession.HasPermission("warehouse:manage")" />
+                                                          CanDelete="@AuthSession.HasPermission("warehouse:manage")"
+                                                          OnDeleteClick="() => OpenDeleteModal(wh)" />
                                     </td>
                                 </tr>
                             }
@@ -217,29 +204,20 @@
                            OnPageChanged="p => _page = p" />
         </section>
     </div>
-
-    @if (_selectedIds.Count > 0)
-    {
-        <div class="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 flex items-center gap-4 px-5 py-2.5 rounded-xl bg-slate-900 dark:bg-slate-800 text-white shadow-2xl border border-slate-700 text-xs font-medium">
-            <span class="font-semibold">@_selectedIds.Count selected</span>
-            <span class="h-4 w-px bg-slate-700"></span>
-            <button type="button" class="hover:text-indigo-300 cursor-pointer" @onclick="BulkSetActiveAsync">Set Active</button>
-            <span class="h-4 w-px bg-slate-700"></span>
-            <button type="button" class="hover:text-indigo-300 cursor-pointer" @onclick="ExportCsvAsync">Export CSV</button>
-            <span class="h-4 w-px bg-slate-700"></span>
-            <button type="button" class="text-slate-400 hover:text-white cursor-pointer" @onclick="() => _selectedIds.Clear()">✕</button>
-        </div>
-    }
 </div>
+
+<ConfirmDeleteModal IsOpen="@(_deleteTarget is not null)"
+                    Title="Delete Warehouse"
+                    Message="@($"Are you sure you want to delete warehouse {_deleteTarget?.Name} ({_deleteTarget?.Code})? This action cannot be undone.")"
+                    ErrorMessage="@_deleteError"
+                    IsBusy="@_deleting"
+                    OnCancel="CloseDeleteModal"
+                    OnConfirm="ConfirmDeleteAsync" />
 
 @code {
     private const int PageSize = 5;
     private int _page = 1;
     private bool _loading = true;
-    private bool _saving;
-    private bool _drawerOpen;
-    private bool _isCreating;
-    private string _drawerTab = "details";
     private string _search = string.Empty;
     private string _regionFilter = string.Empty;
     private string _statusFilter = string.Empty;
@@ -247,16 +225,6 @@
 
     private IReadOnlyList<WarehouseResponse> _warehouses = [];
     private Dictionary<int, int> _zoneCounts = [];
-    private readonly HashSet<int> _selectedIds = [];
-    private WarehouseResponse? _editingWarehouse;
-
-    private string _formCode = string.Empty;
-    private string _formName = string.Empty;
-    private string _formRegion = "Yangon";
-    private string _formAddress = string.Empty;
-    private int _formCapacity = 1600;
-    private int _formZonesCount;
-    private bool _formIsActive = true;
 
     private bool CanManage => AuthSession.HasPermission("warehouse:manage");
     private int TotalPages => Math.Max(1, (int)Math.Ceiling(FilteredWarehouses.Count / (double)PageSize));
@@ -292,8 +260,6 @@
         }
     }
 
-    private bool IsAllSelected => FilteredWarehouses.Count > 0 && FilteredWarehouses.All(w => _selectedIds.Contains(w.Id));
-
     protected override async Task OnInitializedAsync() => await LoadAsync(false);
 
     private async Task LoadAsync(bool forceRefresh = true)
@@ -305,136 +271,6 @@
             w => w.Id,
             w => MasterData.ZonesByWarehouse.GetValueOrDefault(w.Id)?.Count ?? 0);
         _loading = false;
-    }
-
-    private void OpenCreateDrawer()
-    {
-        _isCreating = true;
-        _editingWarehouse = null;
-        _drawerTab = "details";
-        _formCode = string.Empty;
-        _formName = string.Empty;
-        _formRegion = "Yangon";
-        _formAddress = string.Empty;
-        _formCapacity = 1200;
-        _formZonesCount = 0;
-        _formIsActive = true;
-        _drawerOpen = true;
-    }
-
-    private void OpenEditDrawer(WarehouseResponse wh)
-    {
-        _isCreating = false;
-        _editingWarehouse = wh;
-        _drawerTab = "details";
-        _formCode = wh.Code;
-        _formName = wh.Name;
-        _formRegion = InferRegion(wh);
-        _formAddress = wh.Address ?? string.Empty;
-        _formCapacity = GetCapacityM3(wh);
-        _formZonesCount = _zoneCounts.GetValueOrDefault(wh.Id, 0);
-        _formIsActive = wh.IsActive;
-        _drawerOpen = true;
-    }
-
-    private void CloseDrawer() => _drawerOpen = false;
-
-    private async Task SaveWarehouseAsync()
-    {
-        if (string.IsNullOrWhiteSpace(_formName))
-        {
-            Toast.Show("Warehouse name is required.", "error");
-            return;
-        }
-
-        _saving = true;
-        try
-        {
-            if (_isCreating)
-            {
-                var res = await WmsApi.CreateWarehouseAsync(new CreateWarehouseRequest
-                {
-                    Code = _formCode,
-                    Name = _formName,
-                    Address = _formAddress
-                });
-
-                if (res.IsSuccess)
-                {
-                    Toast.Show("Warehouse created successfully.");
-                    _drawerOpen = false;
-                    await LoadAsync();
-                }
-                else
-                {
-                    Toast.Show(res.Message, "error");
-                }
-            }
-            else if (_editingWarehouse is not null)
-            {
-                var res = await WmsApi.UpdateWarehouseAsync(_editingWarehouse.Id, new UpdateWarehouseRequest
-                {
-                    Name = _formName,
-                    Address = _formAddress,
-                    IsActive = _formIsActive
-                });
-
-                if (res.IsSuccess)
-                {
-                    Toast.Show("Warehouse updated successfully.");
-                    _drawerOpen = false;
-                    await LoadAsync();
-                }
-                else
-                {
-                    Toast.Show(res.Message, "error");
-                }
-            }
-        }
-        finally
-        {
-            _saving = false;
-        }
-    }
-
-    private async Task BulkSetActiveAsync()
-    {
-        if (!CanManage)
-        {
-            Toast.Show("You do not have permission to update warehouses.", "error");
-            return;
-        }
-
-        foreach (var id in _selectedIds.ToList())
-        {
-            var wh = _warehouses.FirstOrDefault(w => w.Id == id);
-            if (wh is null || wh.IsActive) continue;
-            await WmsApi.UpdateWarehouseAsync(wh.Id, new UpdateWarehouseRequest
-            {
-                Name = wh.Name,
-                Address = wh.Address,
-                IsActive = true
-            });
-        }
-
-        _selectedIds.Clear();
-        Toast.Show("Selected warehouses set to Active.");
-        await LoadAsync();
-    }
-
-    private void ToggleRowSelection(int id)
-    {
-        if (!_selectedIds.Add(id)) _selectedIds.Remove(id);
-    }
-
-    private void ToggleSelectAll(ChangeEventArgs e)
-    {
-        var check = e.Value is bool b && b;
-        _selectedIds.Clear();
-        if (check)
-        {
-            foreach (var wh in FilteredWarehouses) _selectedIds.Add(wh.Id);
-        }
     }
 
     private void ResetFilters()
@@ -456,23 +292,52 @@
         Toast.Show("Exported warehouses to CSV.");
     }
 
-    private static string InferRegion(WarehouseResponse wh)
+    private static string InferRegion(WarehouseResponse wh) => WarehouseDisplayHelper.InferRegion(wh);
+
+    private static int GetCapacityM3(WarehouseResponse wh) => WarehouseDisplayHelper.GetCapacityM3(wh);
+
+    private static double GetUtilization(WarehouseResponse wh) => WarehouseDisplayHelper.GetUtilization(wh);
+
+    private WarehouseResponse? _deleteTarget;
+    private bool _deleting;
+    private string? _deleteError;
+
+    private void OpenDeleteModal(WarehouseResponse wh)
     {
-        var src = $"{wh.Name} {wh.Address} {wh.Code}";
-        if (src.Contains("Mandalay", StringComparison.OrdinalIgnoreCase) || src.Contains("MDY", StringComparison.OrdinalIgnoreCase)) return "Mandalay";
-        if (src.Contains("Bago", StringComparison.OrdinalIgnoreCase) || src.Contains("BGO", StringComparison.OrdinalIgnoreCase)) return "Bago";
-        if (src.Contains("Naypyidaw", StringComparison.OrdinalIgnoreCase) || src.Contains("NPT", StringComparison.OrdinalIgnoreCase)) return "Naypyidaw";
-        return "Yangon";
+        _deleteError = null;
+        _deleteTarget = wh;
     }
 
-    private static int GetCapacityM3(WarehouseResponse wh) => 800 + (wh.Id % 4) * 400;
-
-    private static double GetUtilization(WarehouseResponse wh) => !wh.IsActive ? 54.0 : (wh.Id % 3) switch
+    private void CloseDeleteModal()
     {
-        1 => 88.4,
-        2 => 76.1,
-        _ => 91.5
-    };
+        if (_deleting) return;
+        _deleteTarget = null;
+        _deleteError = null;
+    }
+
+    private async Task ConfirmDeleteAsync()
+    {
+        if (_deleteTarget is null) return;
+        _deleting = true;
+        _deleteError = null;
+        try
+        {
+            var res = await WmsApi.DeleteWarehouseAsync(_deleteTarget.Id);
+            if (res.IsSuccess)
+            {
+                _deleteTarget = null;
+                await MasterData.RefreshWarehousesAsync();
+                Toast.Show("Warehouse deleted.");
+                await LoadAsync(false);
+                if (_page > TotalPages) _page = TotalPages;
+            }
+            else
+            {
+                _deleteError = res.Message ?? "Cannot delete warehouse.";
+            }
+        }
+        finally { _deleting = false; }
+    }
 
     public void Dispose() { }
 }

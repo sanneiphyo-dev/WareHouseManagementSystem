@@ -62,8 +62,8 @@
                             <th>Warehouse</th>
                             <th>Product</th>
                             <th>Type</th>
-                            <th class="text-right">Quantity</th>
                             <th>Reference</th>
+                            <th class="text-right">Quantity</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -92,8 +92,8 @@
                                     <td class="font-mono text-xs">@whName</td>
                                     <td class="font-medium text-slate-900 dark:text-slate-100">@prodName</td>
                                     <td><StatusBadge Label="@m.MovementType" Tone="@tone" ShowDot="false" /></td>
-                                    <td class="text-right font-semibold tabular-nums">@m.Quantity.ToString("#,##0.##")</td>
                                     <td class="font-mono text-xs text-slate-500">@m.ReferenceType #@m.ReferenceId</td>
+                                    <td class="text-right font-semibold tabular-nums">@m.Quantity.ToString("#,##0.##")</td>
                                 </tr>
                             }
                         }

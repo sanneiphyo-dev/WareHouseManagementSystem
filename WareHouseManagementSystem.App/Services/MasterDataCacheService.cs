@@ -37,7 +37,7 @@ public class MasterDataCacheService(
         {
             if (IsLoaded && !forceRefresh) return;
 
-            var tasks = new List<Task>();
+            var tasks = new List<Task<bool>>();
 
             if (authSession.HasPermission("warehouse:view"))
             {
@@ -60,8 +60,8 @@ public class MasterDataCacheService(
                 tasks.Add(LoadRbacAsync(ct));
             }
 
-            await Task.WhenAll(tasks);
-            IsLoaded = true;
+            var results = await Task.WhenAll(tasks);
+            IsLoaded = results.All(succeeded => succeeded);
         }
         finally
         {
@@ -111,10 +111,10 @@ public class MasterDataCacheService(
         IsLoaded = false;
     }
 
-    private async Task LoadWarehousesAndTopologyAsync(CancellationToken ct)
+    private async Task<bool> LoadWarehousesAndTopologyAsync(CancellationToken ct)
     {
         var whRes = await api.GetWarehousesAsync(null, ct);
-        if (!whRes.IsSuccess || whRes.Data is null) return;
+        if (!whRes.IsSuccess || whRes.Data is null) return false;
 
         Warehouses = whRes.Data;
         var zoneMap = new Dictionary<int, IReadOnlyList<ZoneResponse>>();
@@ -129,51 +129,89 @@ public class MasterDataCacheService(
             return (wh.Id, zTask.Result, canViewLocations ? lTask.Result : null);
         });
 
+        var allSucceeded = true;
         foreach (var (whId, zRes, lRes) in await Task.WhenAll(perWhTasks))
         {
-            if (zRes.IsSuccess && zRes.Data is not null) zoneMap[whId] = zRes.Data;
-            if (lRes is not null && lRes.IsSuccess && lRes.Data is not null) locMap[whId] = lRes.Data;
+            if (zRes.IsSuccess && zRes.Data is not null)
+            {
+                zoneMap[whId] = zRes.Data;
+            }
+            else
+            {
+                allSucceeded = false;
+            }
+
+            if (lRes is not null)
+            {
+                if (lRes.IsSuccess && lRes.Data is not null)
+                {
+                    locMap[whId] = lRes.Data;
+                }
+                else
+                {
+                    allSucceeded = false;
+                }
+            }
         }
 
         ZonesByWarehouse = zoneMap;
         LocationsByWarehouse = locMap;
+        return allSucceeded;
     }
 
-    private async Task LoadCatalogAsync(CancellationToken ct)
+    private async Task<bool> LoadCatalogAsync(CancellationToken ct)
     {
         var catTask = api.GetCategoriesAsync(ct);
         var uomTask = api.GetUomsAsync(ct);
         var prodTask = api.GetProductsAsync(200, null, ct);
         await Task.WhenAll(catTask, uomTask, prodTask);
 
+        var ok = true;
         if (catTask.Result.IsSuccess && catTask.Result.Data is not null) Categories = catTask.Result.Data;
+        else ok = false;
+
         if (uomTask.Result.IsSuccess && uomTask.Result.Data is not null) Uoms = uomTask.Result.Data;
+        else ok = false;
+
         if (prodTask.Result.IsSuccess && prodTask.Result.Data is not null)
         {
             Products = prodTask.Result.Data.Items;
             ProductTotalCount = prodTask.Result.Data.TotalCount;
         }
+        else ok = false;
+
+        return ok;
     }
 
-    private async Task LoadSuppliersAsync(CancellationToken ct)
+    private async Task<bool> LoadSuppliersAsync(CancellationToken ct)
     {
         var supRes = await api.GetSuppliersAsync(null, ct);
-        if (supRes.IsSuccess && supRes.Data is not null) Suppliers = supRes.Data;
+        if (!supRes.IsSuccess || supRes.Data is null) return false;
+        Suppliers = supRes.Data;
+        return true;
     }
 
-    private async Task LoadCustomersAsync(CancellationToken ct)
+    private async Task<bool> LoadCustomersAsync(CancellationToken ct)
     {
         var cusRes = await api.GetCustomersAsync(null, ct);
-        if (cusRes.IsSuccess && cusRes.Data is not null) Customers = cusRes.Data;
+        if (!cusRes.IsSuccess || cusRes.Data is null) return false;
+        Customers = cusRes.Data;
+        return true;
     }
 
-    private async Task LoadRbacAsync(CancellationToken ct)
+    private async Task<bool> LoadRbacAsync(CancellationToken ct)
     {
         var roleTask = api.GetRolesAsync(ct);
         var permTask = api.GetPermissionsAsync(ct);
         await Task.WhenAll(roleTask, permTask);
 
+        var ok = true;
         if (roleTask.Result.IsSuccess && roleTask.Result.Data is not null) Roles = roleTask.Result.Data;
+        else ok = false;
+
         if (permTask.Result.IsSuccess && permTask.Result.Data is not null) Permissions = permTask.Result.Data;
+        else ok = false;
+
+        return ok;
     }
 }

@@ -2,8 +2,10 @@
 @using WarehouseManagementSystem.Api.Features.MasterData
 @using WareHouseManagementSystem.App.Components.UI
 @using WareHouseManagementSystem.App.Services
+@inject WmsApiClient WmsApi
 @inject MasterDataCacheService MasterData
 @inject AuthSessionService AuthSession
+@inject ToastService Toast
 @inject NavigationManager Nav
 
 <PageTitle>Product Categories · KargoCore</PageTitle>
@@ -79,8 +81,8 @@
                             var cat = PagedCategories[idx];
                             var sr = ((SafePage - 1) * PageSize) + idx + 1;
                             var parentName = cat.ParentId.HasValue
-                                ? _categories.FirstOrDefault(c => c.Id == cat.ParentId.Value)?.Name ?? "Sub-category"
-                                : "Top-Level";
+                                ? _categories.FirstOrDefault(c => c.Id == cat.ParentId.Value)?.Name ?? "—"
+                                : "Root";
                             var prodCount = MasterData.Products.Count(p => p.CategoryId == cat.Id);
                             <tr>
                                 <td class="font-mono text-xs text-slate-500 tabular-nums">@sr</td>
@@ -90,10 +92,10 @@
                                 <td class="text-right">
                                     <RowActionButtons DetailUrl="@($"/categories/{cat.Id}")"
                                                       EditUrl="@($"/categories/{cat.Id}/edit")"
-                                                      DeleteUrl="@($"/categories/{cat.Id}/delete")"
                                                       CanRead="@AuthSession.HasPermission("product:view")"
                                                       CanEdit="@AuthSession.HasPermission("product:manage")"
-                                                      CanDelete="@AuthSession.HasPermission("product:manage")" />
+                                                      CanDelete="@AuthSession.HasPermission("product:manage")"
+                                                      OnDeleteClick="() => OpenDeleteModal(cat)" />
                                 </td>
                             </tr>
                         }
@@ -109,12 +111,60 @@
     </section>
 </div>
 
+<ConfirmDeleteModal IsOpen="@(_deleteTarget is not null)"
+                    Title="Delete Category"
+                    Message="@($"Are you sure you want to delete category {_deleteTarget?.Name}? This action cannot be undone.")"
+                    ErrorMessage="@_deleteError"
+                    IsBusy="@_deleting"
+                    OnCancel="CloseDeleteModal"
+                    OnConfirm="ConfirmDeleteAsync" />
+
 @code {
     private const int PageSize = 5;
     private IReadOnlyList<CategoryResponse> _categories = [];
     private string _search = string.Empty;
     private int _page = 1;
     private bool _loading = true;
+    private CategoryResponse? _deleteTarget;
+    private bool _deleting;
+    private string? _deleteError;
+
+    private void OpenDeleteModal(CategoryResponse cat)
+    {
+        _deleteError = null;
+        _deleteTarget = cat;
+    }
+
+    private void CloseDeleteModal()
+    {
+        if (_deleting) return;
+        _deleteTarget = null;
+        _deleteError = null;
+    }
+
+    private async Task ConfirmDeleteAsync()
+    {
+        if (_deleteTarget is null) return;
+        _deleting = true;
+        _deleteError = null;
+        try
+        {
+            var res = await WmsApi.DeleteCategoryAsync(_deleteTarget.Id);
+            if (res.IsSuccess)
+            {
+                _deleteTarget = null;
+                await MasterData.RefreshCatalogAsync();
+                Toast.Show("Category deleted.");
+                _categories = MasterData.Categories;
+                if (_page > TotalPages) _page = TotalPages;
+            }
+            else
+            {
+                _deleteError = res.Message ?? "Cannot delete category.";
+            }
+        }
+        finally { _deleting = false; }
+    }
 
     private List<CategoryResponse> FilteredCategories => _categories
         .Where(c => string.IsNullOrWhiteSpace(_search) || c.Name.Contains(_search, StringComparison.OrdinalIgnoreCase))

@@ -5,6 +5,7 @@
 @inject AuthApiClient AuthApi
 @inject MasterDataCacheService MasterData
 @inject SidebarStateService SidebarState
+@inject NavigationHistoryService NavHistory
 @inject ToastService Toast
 @inject NavigationManager Nav
 @implements IDisposable
@@ -19,7 +20,7 @@
     {
         <div class="flex-1 min-h-screen flex flex-col items-center justify-center bg-[#f8fafc] dark:bg-[#0b0e17]">
             <WmsLogo Size="40" />
-            <div class="text-xs text-slate-500 dark:text-slate-400 mt-3">Initializing ApexWMS...</div>
+            <div class="text-xs text-slate-500 dark:text-slate-400 mt-3">Initializing KargoCore...</div>
         </div>
     }
     else if (!AuthSession.IsAuthenticated)
@@ -92,37 +93,60 @@
 
                 <!-- Right Controls -->
                 <div class="flex items-center gap-2.5 shrink-0">
-                    <!-- Segmented Light / Dark Toggle -->
-                    <div class="inline-flex items-center p-0.5 rounded-full bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                        <button type="button"
-                                title="Light Mode"
-                                aria-label="Switch to Light Mode"
-                                class="w-6 h-6 rounded-full flex items-center justify-center cursor-pointer @(!SidebarState.IsDarkMode ? "bg-white text-slate-900 shadow-xs" : "text-slate-400")"
-                                @onclick="SetLightAsync">
-                            <svg class="w-3.5 h-3.5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <!-- Spring-Animated Sliding Theme Toggle -->
+                    <button type="button"
+                            role="switch"
+                            aria-checked="@SidebarState.IsDarkMode"
+                            title="@(SidebarState.IsDarkMode ? "Switch to Light Mode" : "Switch to Dark Mode")"
+                            aria-label="Toggle color theme"
+                            class="kc-theme-toggle @(SidebarState.IsDarkMode ? "is-dark" : "")"
+                            @onclick="ToggleThemeAsync">
+                        <span class="kc-theme-track-icons" aria-hidden="true">
+                            <svg class="kc-theme-track-sun" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386l-1.591 1.591M21 12h-2.25m-.386 6.364l-1.591-1.591M12 18.75V21m-4.773-4.227l-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z" />
                             </svg>
-                        </button>
-                        <button type="button"
-                                title="Dark Mode"
-                                aria-label="Switch to Dark Mode"
-                                class="w-6 h-6 rounded-full flex items-center justify-center cursor-pointer @(SidebarState.IsDarkMode ? "bg-slate-800 text-slate-100 shadow-xs" : "text-slate-400")"
-                                @onclick="SetDarkAsync">
-                            <svg class="w-3.5 h-3.5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M21.752 15.002A9.718 9.718 0 0118 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 003 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 009.002-5.998z" />
+                            <svg class="kc-theme-track-moon" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M21.752 15.002A9.718 9.718 0 0118 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 003 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 009.002-5.998z" />
                             </svg>
-                        </button>
-                    </div>
+                        </span>
+                        <span class="kc-theme-thumb" aria-hidden="true">
+                            @if (SidebarState.IsDarkMode)
+                            {
+                                <span class="kc-theme-moon-wrap">
+                                    <svg class="kc-theme-moon-icon" fill="currentColor" viewBox="0 0 24 24">
+                                        <path d="M21.752 15.002A9.718 9.718 0 0118 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 003 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 009.002-5.998z" />
+                                    </svg>
+                                    <svg class="kc-theme-star kc-theme-star-1" fill="currentColor" viewBox="0 0 16 16">
+                                        <path d="M8 0L9.8 6.2L16 8L9.8 9.8L8 16L6.2 9.8L0 8L6.2 6.2L8 0Z" />
+                                    </svg>
+                                    <svg class="kc-theme-star kc-theme-star-2" fill="currentColor" viewBox="0 0 16 16">
+                                        <path d="M8 0L9.8 6.2L16 8L9.8 9.8L8 16L6.2 9.8L0 8L6.2 6.2L8 0Z" />
+                                    </svg>
+                                </span>
+                            }
+                            else
+                            {
+                                <svg class="kc-theme-sun-icon" fill="currentColor" viewBox="0 0 24 24">
+                                    <circle cx="12" cy="12" r="4.5" />
+                                    <path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 2.5v2.25M12 19.25V21.5M4.22 4.22l1.6 1.6M18.18 18.18l1.6 1.6M2.5 12h2.25M19.25 12H21.5M4.22 19.78l1.6-1.6M18.18 5.82l1.6-1.6" />
+                                </svg>
+                            }
+                        </span>
+                    </button>
 
-                    <!-- Interactive User Avatar Dropdown -->
+                    <!-- Interactive User Avatar Pill Dropdown -->
                     <div class="relative">
                         <button type="button"
                                 aria-label="User menu"
                                 aria-expanded="@_userMenuOpen"
-                                class="w-8 h-8 rounded-full bg-indigo-600/10 dark:bg-indigo-500/20 border border-indigo-200 dark:border-indigo-500/30 text-indigo-700 dark:text-indigo-300 flex items-center justify-center text-xs font-semibold hover:bg-indigo-600/20 transition-colors cursor-pointer"
+                                aria-haspopup="menu"
+                                class="kc-user-pill @(_userMenuOpen ? "is-open" : "")"
                                 @onclick="ToggleUserMenu"
                                 @onclick:stopPropagation="true">
-                            @GetInitials()
+                            <span class="kc-user-avatar">@GetInitials()</span>
+                            <svg class="kc-user-chevron" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+                            </svg>
                         </button>
 
                         @if (_userMenuOpen)
@@ -237,7 +261,7 @@
                      @onclick:stopPropagation="true">
                     <h3 class="text-base font-semibold text-slate-900 dark:text-slate-100">Confirm Logout</h3>
                     <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
-                        Are you sure you want to log out of ApexWMS?
+                        Are you sure you want to log out of KargoCore?
                     </p>
                     <div class="flex items-center justify-end gap-2.5 mt-5">
                         <button type="button"
@@ -248,7 +272,7 @@
                         </button>
                         <button type="button"
                                 disabled="@_signingOut"
-                                class="px-4 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 disabled:opacity-60 text-white text-xs font-semibold shadow-xs cursor-pointer"
+                                class="px-4 py-1.5 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] disabled:opacity-60 text-white text-xs font-semibold shadow-xs cursor-pointer"
                                 @onclick="ConfirmLogoutAsync">
                             @(_signingOut ? "Logging out..." : "Confirm Logout")
                         </button>
@@ -403,7 +427,6 @@
             if (!int.TryParse(segments[idIndex], out _)) return null;
 
             if (segments.Length > idIndex + 1 && segments[idIndex + 1] == "edit") return $"Edit {singular}";
-            if (segments.Length > idIndex + 1 && segments[idIndex + 1] == "delete") return $"Delete {singular}";
             return $"{singular} Details";
         }
     }
@@ -414,6 +437,7 @@
         SidebarState.OnChange += HandleStateChanged;
         Toast.OnChange += HandleStateChanged;
         Nav.LocationChanged += HandleLocationChanged;
+        NavHistory.RecordCurrent();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -431,10 +455,13 @@
     }
 
     private void HandleStateChanged() => InvokeAsync(StateHasChanged);
-    private void HandleLocationChanged(object? sender, LocationChangedEventArgs e) => InvokeAsync(StateHasChanged);
+    private void HandleLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        NavHistory.Record(e.Location);
+        _ = InvokeAsync(StateHasChanged);
+    }
 
-    private Task SetLightAsync() => SidebarState.SetDarkModeAsync(false);
-    private Task SetDarkAsync() => SidebarState.SetDarkModeAsync(true);
+    private Task ToggleThemeAsync() => SidebarState.ToggleThemeAsync();
     private Task ToggleMobileAsync() => SidebarState.ToggleMobileAsync();
     private Task CloseMobileAsync() => SidebarState.CloseMobileAsync();
     private void ClosePopovers()
@@ -476,6 +503,7 @@
         {
             await AuthApi.LogoutAsync(AuthSession.RefreshToken);
             MasterData.Clear();
+            NavHistory.Clear();
             await AuthSession.ClearSessionAsync();
             _confirmLogoutOpen = false;
             Nav.NavigateTo("/login", replace: true);

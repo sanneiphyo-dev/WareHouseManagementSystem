@@ -12,7 +12,7 @@
 @inject ToastService Toast
 @inject IJSRuntime JS
 
-<PageTitle>Inventory &amp; Stock · ApexWMS</PageTitle>
+<PageTitle>Inventory &amp; Stock · KargoCore</PageTitle>
 
 <div class="space-y-5">
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -215,10 +215,10 @@
                                 <td class="text-right">
                                     <RowActionButtons DetailUrl="@($"/products/{row.ProductId}")"
                                                       EditUrl="@($"/products/{row.ProductId}/edit")"
-                                                      DeleteUrl="@($"/products/{row.ProductId}/delete")"
                                                       CanRead="@AuthSession.HasPermission("inventory:view")"
                                                       CanEdit="@AuthSession.HasPermission("product:manage")"
-                                                      CanDelete="@AuthSession.HasPermission("product:manage")" />
+                                                      CanDelete="@AuthSession.HasPermission("product:manage")"
+                                                      OnDeleteClick="() => OpenDeleteModal(row)" />
                                 </td>
                             </tr>
                         }
@@ -234,10 +234,57 @@
     </section>
 </div>
 
+<ConfirmDeleteModal IsOpen="@(_deleteTarget is not null)"
+                    Title="Delete Product"
+                    Message="@($"Are you sure you want to delete {_deleteTarget?.ProductName} ({_deleteTarget?.Sku})? This action cannot be undone.")"
+                    ErrorMessage="@_deleteError"
+                    IsBusy="@_deleting"
+                    OnCancel="CloseDeleteModal"
+                    OnConfirm="ConfirmDeleteAsync" />
+
 @code {
     private const int PageSize = 5;
     private int SafePage => Math.Clamp(_page, 1, TotalPages);
     private bool _loading = true;
+    private StockRow? _deleteTarget;
+    private bool _deleting;
+    private string? _deleteError;
+
+    private void OpenDeleteModal(StockRow row)
+    {
+        _deleteError = null;
+        _deleteTarget = row;
+    }
+
+    private void CloseDeleteModal()
+    {
+        if (_deleting) return;
+        _deleteTarget = null;
+        _deleteError = null;
+    }
+
+    private async Task ConfirmDeleteAsync()
+    {
+        if (_deleteTarget is null) return;
+        _deleting = true;
+        _deleteError = null;
+        try
+        {
+            var res = await WmsApi.DeleteProductAsync(_deleteTarget.ProductId);
+            if (res.IsSuccess)
+            {
+                _deleteTarget = null;
+                await MasterData.RefreshCatalogAsync();
+                Toast.Show("Product deleted.");
+                await LoadAsync();
+            }
+            else
+            {
+                _deleteError = res.Message ?? "Cannot delete product.";
+            }
+        }
+        finally { _deleting = false; }
+    }
     private int _totalSkus;
     private string _search = string.Empty;
     private string _statusFilter = string.Empty;

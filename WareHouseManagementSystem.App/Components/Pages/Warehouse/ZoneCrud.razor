@@ -1,6 +1,5 @@
 @page "/zones/{Id:int}"
 @page "/zones/{Id:int}/edit"
-@page "/zones/{Id:int}/delete"
 @using System.ComponentModel.DataAnnotations
 @using WarehouseManagementSystem.Api.Features.Warehouse
 @using WareHouseManagementSystem.App.Services
@@ -10,7 +9,7 @@
 @inject ToastService Toast
 @inject NavigationManager Nav
 
-<PageTitle>@PageHeading · ApexWMS</PageTitle>
+<PageTitle>@PageHeading · KargoCore</PageTitle>
 
 <EntityCardShell PageTitle="@PageHeading"
                  Subtitle="@PageSubtitle"
@@ -39,6 +38,9 @@
         }
         else if (Mode == "edit" && _item is not null)
         {
+            var binCount = MasterData.AllLocations.Count(l => l.ZoneId == Id);
+            var util = Math.Min(96.0, 42.0 + binCount * 4.5);
+            var status = util >= 90 ? "Near Full" : "Normal";
             <EditForm id="zone-edit-form" Model="_form" OnValidSubmit="SaveAsync" class="space-y-5">
                 <DataAnnotationsValidator />
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-[1.15rem]">
@@ -54,6 +56,11 @@
                         <ValidationMessage For="() => _form.Name" class="text-xs text-[#E11D48] mt-1" />
                     </div>
                     <div>
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Parent Warehouse</label>
+                        <input disabled value="@(MasterData.Warehouses.FirstOrDefault(w => w.Id == _item.WarehouseId)?.Name ?? $"Warehouse #{_item.WarehouseId}")"
+                               class="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900/60 text-sm text-slate-500 cursor-not-allowed" />
+                    </div>
+                    <div>
                         <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Zone Type <span class="text-[#E11D48]">*</span></label>
                         <InputSelect @bind-Value="_form.ZoneType"
                                      class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#4F46E5] focus:ring-[3px] focus:ring-[#4F46E5]/12 focus:outline-none">
@@ -64,6 +71,21 @@
                             <option value="QUARANTINE">Quarantine</option>
                         </InputSelect>
                     </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Bins</label>
+                        <input disabled value="@($"{binCount} bins")"
+                               class="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900/60 text-sm text-slate-500 cursor-not-allowed" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Utilization</label>
+                        <input disabled value="@($"{util:0.0}%")"
+                               class="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900/60 text-sm text-slate-500 cursor-not-allowed" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Status</label>
+                        <input disabled value="@status"
+                               class="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900/60 text-sm text-slate-500 cursor-not-allowed" />
+                    </div>
                 </div>
                 @if (!string.IsNullOrWhiteSpace(_error))
                 {
@@ -71,25 +93,10 @@
                 }
             </EditForm>
         }
-        else if (_item is not null)
-        {
-            <div class="space-y-4">
-                <div class="p-4 rounded-[10px] bg-[#FFE4E6]/70 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-xs text-[#BE123C] dark:text-rose-300">
-                    <strong>Destructive Action:</strong> Deleting zone <strong>@_item.Name</strong> (@_item.Code) cannot be undone. Zones with existing bins/locations cannot be deleted.
-                </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <DetailInfoTile Label="Zone Code" Value="@_item.Code" Monospace="true" Icon="hash" />
-                    <DetailInfoTile Label="Zone Type" Value="@_item.ZoneType" Icon="layers" />
-                </div>
-            </div>
-        }
     </BodyContent>
 
     <FooterLeft>
-        <a href="@(Mode == "edit" ? $"/zones/{Id}" : "/zones")"
-           class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-white dark:bg-[#141824] border border-[#CBD5E1] dark:border-slate-700 text-xs font-semibold text-[#334155] dark:text-slate-200 hover:bg-[#F1F5F9] dark:hover:bg-slate-800 transition-colors">
-            <span>← Back</span>
-        </a>
+        <BackButton FallbackUrl="/zones" />
     </FooterLeft>
 
     <FooterRight>
@@ -98,30 +105,30 @@
             @if (AuthSession.HasPermission("warehouse:manage"))
             {
                 <a href="@($"/zones/{Id}/edit")" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold shadow-xs transition-colors"><span>Edit</span></a>
-                <a href="@($"/zones/{Id}/delete")" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-semibold shadow-xs transition-colors"><span>Delete</span></a>
+                <button type="button" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer" @onclick="OpenDeleteModal"><span>Delete</span></button>
             }
         }
         else if (Mode == "edit")
         {
             @if (AuthSession.HasPermission("warehouse:manage"))
             {
-                <a href="@($"/zones/{Id}/delete")" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-semibold shadow-xs transition-colors"><span>Delete</span></a>
+                <button type="button" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer" @onclick="OpenDeleteModal"><span>Delete</span></button>
             }
             <button type="submit" form="zone-edit-form" disabled="@_busy"
                     class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-60 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer">
                 <span>@(_busy ? "Saving..." : "Save Changes")</span>
             </button>
         }
-        else
-        {
-            <button type="button" disabled="@_busy"
-                    class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] disabled:opacity-60 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
-                    @onclick="DeleteAsync">
-                <span>@(_busy ? "Deleting..." : "Confirm Delete")</span>
-            </button>
-        }
     </FooterRight>
 </EntityCardShell>
+
+<ConfirmDeleteModal IsOpen="@_deleteModalOpen"
+                    Title="Delete Zone"
+                    Message="@($"Are you sure you want to delete zone {_item?.Name} ({_item?.Code})? This action cannot be undone.")"
+                    ErrorMessage="@_deleteError"
+                    IsBusy="@_busy"
+                    OnCancel="CloseDeleteModal"
+                    OnConfirm="DeleteAsync" />
 
 @code {
     [Parameter] public int Id { get; set; }
@@ -129,21 +136,19 @@
     private string Mode => Nav.ToBaseRelativePath(Nav.Uri).Trim('/').ToLowerInvariant() switch
     {
         var p when p.EndsWith("/edit") => "edit",
-        var p when p.EndsWith("/delete") => "delete",
         _ => "detail"
     };
 
-    private string PageHeading => Mode switch { "edit" => "Edit Zone", "delete" => "Delete Zone", _ => "Zone Details" };
-    private string PageSubtitle => Mode switch
-    {
-        "edit" => "Update zone name and operational storage classification.",
-        "delete" => "Verify zone details before permanent removal.",
-        _ => "View zone configuration, parent warehouse, and bin capacity."
-    };
+    private string PageHeading => Mode == "edit" ? "Edit Zone" : "Zone Details";
+    private string PageSubtitle => Mode == "edit"
+        ? "Update zone name and operational storage classification."
+        : "View zone configuration, parent warehouse, and bin capacity.";
 
     private bool _loading = true;
     private bool _busy;
+    private bool _deleteModalOpen;
     private string? _error;
+    private string? _deleteError;
     private ZoneResponse? _item;
     private ZoneFormModel _form = new();
 
@@ -181,19 +186,34 @@
         finally { _busy = false; }
     }
 
+    private void OpenDeleteModal()
+    {
+        _deleteError = null;
+        _deleteModalOpen = true;
+    }
+
+    private void CloseDeleteModal()
+    {
+        if (_busy) return;
+        _deleteModalOpen = false;
+        _deleteError = null;
+    }
+
     private async Task DeleteAsync()
     {
         _busy = true;
+        _deleteError = null;
         try
         {
             var res = await WmsApi.DeleteZoneAsync(Id);
             if (res.IsSuccess)
             {
+                _deleteModalOpen = false;
                 await MasterData.RefreshWarehousesAsync();
                 Toast.Show("Zone deleted.");
                 Nav.NavigateTo("/zones");
             }
-            else Toast.Show(res.Message ?? "Cannot delete zone.", "error");
+            else _deleteError = res.Message ?? "Cannot delete zone.";
         }
         finally { _busy = false; }
     }

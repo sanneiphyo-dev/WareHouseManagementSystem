@@ -2,8 +2,10 @@
 @using WarehouseManagementSystem.Api.Features.MasterData
 @using WareHouseManagementSystem.App.Components.UI
 @using WareHouseManagementSystem.App.Services
+@inject WmsApiClient WmsApi
 @inject MasterDataCacheService MasterData
 @inject AuthSessionService AuthSession
+@inject ToastService Toast
 @inject NavigationManager Nav
 
 <PageTitle>Suppliers · KargoCore</PageTitle>
@@ -81,10 +83,10 @@
                                 <td class="text-right">
                                     <RowActionButtons DetailUrl="@($"/suppliers/{s.Id}")"
                                                       EditUrl="@($"/suppliers/{s.Id}/edit")"
-                                                      DeleteUrl="@($"/suppliers/{s.Id}/delete")"
                                                       CanRead="@AuthSession.HasPermission("supplier:view")"
                                                       CanEdit="@CanManage"
-                                                      CanDelete="@CanManage" />
+                                                      CanDelete="@CanManage"
+                                                      OnDeleteClick="() => OpenDeleteModal(s)" />
                                 </td>
                             </tr>
                         }
@@ -100,12 +102,60 @@
     </section>
 </div>
 
+<ConfirmDeleteModal IsOpen="@(_deleteTarget is not null)"
+                    Title="Delete Supplier"
+                    Message="@($"Are you sure you want to delete supplier {_deleteTarget?.Name} ({_deleteTarget?.Code})? This action cannot be undone.")"
+                    ErrorMessage="@_deleteError"
+                    IsBusy="@_deleting"
+                    OnCancel="CloseDeleteModal"
+                    OnConfirm="ConfirmDeleteAsync" />
+
 @code {
     private const int PageSize = 5;
     private IReadOnlyList<SupplierResponse> _suppliers = [];
     private string _search = string.Empty;
     private int _page = 1;
     private bool _loading = true;
+    private SupplierResponse? _deleteTarget;
+    private bool _deleting;
+    private string? _deleteError;
+
+    private void OpenDeleteModal(SupplierResponse s)
+    {
+        _deleteError = null;
+        _deleteTarget = s;
+    }
+
+    private void CloseDeleteModal()
+    {
+        if (_deleting) return;
+        _deleteTarget = null;
+        _deleteError = null;
+    }
+
+    private async Task ConfirmDeleteAsync()
+    {
+        if (_deleteTarget is null) return;
+        _deleting = true;
+        _deleteError = null;
+        try
+        {
+            var res = await WmsApi.DeleteSupplierAsync(_deleteTarget.Id);
+            if (res.IsSuccess)
+            {
+                _deleteTarget = null;
+                await MasterData.RefreshPartnersAsync();
+                Toast.Show("Supplier deleted.");
+                _suppliers = MasterData.Suppliers;
+                if (_page > TotalPages) _page = TotalPages;
+            }
+            else
+            {
+                _deleteError = res.Message ?? "Cannot delete supplier.";
+            }
+        }
+        finally { _deleting = false; }
+    }
 
     private bool CanManage => AuthSession.HasPermission("supplier:manage");
 

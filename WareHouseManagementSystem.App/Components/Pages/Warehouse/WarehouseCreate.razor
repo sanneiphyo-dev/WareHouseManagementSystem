@@ -21,7 +21,7 @@
             <DataAnnotationsValidator />
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-[1.15rem]">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Warehouse Code <span class="text-[#E11D48]">*</span></label>
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Code <span class="text-[#E11D48]">*</span></label>
                     <InputText @bind-Value="_form.Code" placeholder="WH-YGN-01"
                                class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm font-mono uppercase text-slate-900 dark:text-slate-100 focus:border-[#4F46E5] focus:ring-[3px] focus:ring-[#4F46E5]/12 focus:outline-none" />
                     <ValidationMessage For="() => _form.Code" class="text-xs text-[#E11D48] mt-1" />
@@ -32,10 +32,44 @@
                                class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#4F46E5] focus:ring-[3px] focus:ring-[#4F46E5]/12 focus:outline-none" />
                     <ValidationMessage For="() => _form.Name" class="text-xs text-[#E11D48] mt-1" />
                 </div>
-                <div class="sm:col-span-2">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Region <span class="text-[#E11D48]">*</span></label>
+                    <InputSelect @bind-Value="_form.Region"
+                                 class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#4F46E5] focus:ring-[3px] focus:ring-[#4F46E5]/12 focus:outline-none">
+                        <option value=""></option>
+                        <option value="Yangon">Yangon</option>
+                        <option value="Mandalay">Mandalay</option>
+                        <option value="Bago">Bago</option>
+                        <option value="Naypyidaw">Naypyidaw</option>
+                    </InputSelect>
+                    <ValidationMessage For="() => _form.Region" class="text-xs text-[#E11D48] mt-1" />
+                </div>
+                <div>
                     <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Address</label>
                     <InputText @bind-Value="_form.Address" placeholder="Industrial Zone 2, Yangon"
                                class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#4F46E5] focus:ring-[3px] focus:ring-[#4F46E5]/12 focus:outline-none" />
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Zones</label>
+                    <input disabled value="0 zones"
+                           class="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900/60 text-sm text-slate-500 cursor-not-allowed" />
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Capacity</label>
+                    <input disabled value="1,200 m³"
+                           class="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900/60 text-sm text-slate-500 cursor-not-allowed" />
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Utilization</label>
+                    <input disabled value="0.0%"
+                           class="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900/60 text-sm text-slate-500 cursor-not-allowed" />
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Status</label>
+                    <div class="flex items-center justify-between px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0f1320]">
+                        <span class="text-sm font-medium text-slate-700 dark:text-slate-200">@(_form.IsActive ? "Active" : "Inactive")</span>
+                        <input type="checkbox" @bind="_form.IsActive" class="w-4 h-4 rounded border-slate-300 text-[#4F46E5] cursor-pointer" />
+                    </div>
                 </div>
             </div>
             @if (!string.IsNullOrWhiteSpace(_error))
@@ -46,10 +80,7 @@
     </BodyContent>
 
     <FooterLeft>
-        <a href="/warehouses"
-           class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-white dark:bg-[#141824] border border-[#CBD5E1] dark:border-slate-700 text-xs font-semibold text-[#334155] dark:text-slate-200 hover:bg-[#F1F5F9] dark:hover:bg-slate-800 transition-colors">
-            <span>← Back</span>
-        </a>
+        <BackButton FallbackUrl="/warehouses" />
     </FooterLeft>
 
     <FooterRight>
@@ -71,14 +102,27 @@
         _busy = true;
         try
         {
+            var resolvedAddress = string.IsNullOrWhiteSpace(_form.Address)
+                ? _form.Region
+                : (_form.Address.Contains(_form.Region, StringComparison.OrdinalIgnoreCase) ? _form.Address.Trim() : $"{_form.Address.Trim()}, {_form.Region}");
+
             var res = await WmsApi.CreateWarehouseAsync(new CreateWarehouseRequest
             {
                 Code = _form.Code.Trim().ToUpperInvariant(),
                 Name = _form.Name.Trim(),
-                Address = string.IsNullOrWhiteSpace(_form.Address) ? null : _form.Address.Trim()
+                Address = resolvedAddress
             });
             if (res.IsSuccess)
             {
+                if (!_form.IsActive && res.Data is not null)
+                {
+                    await WmsApi.UpdateWarehouseAsync(res.Data.Id, new UpdateWarehouseRequest
+                    {
+                        Name = _form.Name.Trim(),
+                        Address = resolvedAddress,
+                        IsActive = false
+                    });
+                }
                 await MasterData.RefreshWarehousesAsync();
                 Toast.Show("Warehouse created.");
                 Nav.NavigateTo("/warehouses");
@@ -94,6 +138,9 @@
         public string Code { get; set; } = string.Empty;
         [Required(ErrorMessage = "Warehouse name is required.")]
         public string Name { get; set; } = string.Empty;
+        [Required(ErrorMessage = "Region is required.")]
+        public string Region { get; set; } = string.Empty;
         public string Address { get; set; } = string.Empty;
+        public bool IsActive { get; set; } = true;
     }
 }

@@ -102,10 +102,10 @@
                                         }
                                         <RowActionButtons DetailUrl="@($"/inbound/purchase-orders/{po.Id}")"
                                                           EditUrl="@($"/inbound/purchase-orders/{po.Id}/edit")"
-                                                          DeleteUrl="@($"/inbound/purchase-orders/{po.Id}/delete")"
                                                           CanRead="@AuthSession.HasPermission("po:view")"
                                                           CanEdit="@AuthSession.HasPermission("po:create")"
-                                                          CanDelete="@AuthSession.HasPermission("po:cancel")" />
+                                                          CanDelete="@(po.Status is (int)EnumPurchaseOrderStatus.Draft or (int)EnumPurchaseOrderStatus.Approved && AuthSession.HasPermission("po:cancel"))"
+                                                          OnDeleteClick="() => OpenDeleteModal(po)" />
                                     </div>
                                 </td>
                             </tr>
@@ -122,12 +122,60 @@
     </section>
 </div>
 
+<ConfirmDeleteModal IsOpen="@(_deleteTarget is not null)"
+                    Title="Cancel Purchase Order"
+                    Message="@($"Are you sure you want to cancel Purchase Order {_deleteTarget?.PoNumber}? This prevents further goods receipts.")"
+                    ConfirmText="Confirm Cancel PO"
+                    BusyText="Cancelling..."
+                    ErrorMessage="@_deleteError"
+                    IsBusy="@_deleting"
+                    OnCancel="CloseDeleteModal"
+                    OnConfirm="ConfirmDeleteAsync" />
+
 @code {
     private const int PageSize = 5;
     private int _page = 1;
     private IReadOnlyList<PurchaseOrderResponse> _orders = [];
     private string _statusFilter = string.Empty;
     private bool _loading = true;
+    private PurchaseOrderResponse? _deleteTarget;
+    private bool _deleting;
+    private string? _deleteError;
+
+    private void OpenDeleteModal(PurchaseOrderResponse po)
+    {
+        _deleteError = null;
+        _deleteTarget = po;
+    }
+
+    private void CloseDeleteModal()
+    {
+        if (_deleting) return;
+        _deleteTarget = null;
+        _deleteError = null;
+    }
+
+    private async Task ConfirmDeleteAsync()
+    {
+        if (_deleteTarget is null) return;
+        _deleting = true;
+        _deleteError = null;
+        try
+        {
+            var res = await WmsApi.CancelPurchaseOrderAsync(_deleteTarget.Id);
+            if (res.IsSuccess)
+            {
+                _deleteTarget = null;
+                Toast.Show("Purchase Order cancelled.");
+                await LoadAsync();
+            }
+            else
+            {
+                _deleteError = res.Message ?? "Failed to cancel Purchase Order.";
+            }
+        }
+        finally { _deleting = false; }
+    }
 
     private int TotalPages => Math.Max(1, (int)Math.Ceiling(_orders.Count / (double)PageSize));
     private int SafePage => Math.Clamp(_page, 1, TotalPages);

@@ -15,11 +15,17 @@
                  BackUrl="/inbound/purchase-orders"
                  AvatarText="PO"
                  EntityTitle="New Purchase Order"
-                 EntitySubtitle="Inbound Procurement">
+                 EntitySubtitle="Inbound Procurement"
+                 StatusLabel="Draft">
     <BodyContent>
         <EditForm id="po-create-form" Model="_form" OnValidSubmit="CreateAsync" class="space-y-5">
             <DataAnnotationsValidator />
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-[1.15rem]">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">PO Number</label>
+                    <input disabled value="Auto-generated on submit"
+                           class="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900/60 text-sm font-mono text-slate-500 cursor-not-allowed" />
+                </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Supplier <span class="text-[#E11D48]">*</span></label>
                     <InputSelect @bind-Value="_form.SupplierId"
@@ -33,7 +39,7 @@
                     <ValidationMessage For="() => _form.SupplierId" class="text-xs text-[#E11D48] mt-1" />
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Destination Warehouse <span class="text-[#E11D48]">*</span></label>
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Warehouse <span class="text-[#E11D48]">*</span></label>
                     <InputSelect @bind-Value="_form.WarehouseId"
                                  class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#4F46E5] focus:ring-[3px] focus:ring-[#4F46E5]/12 focus:outline-none">
                         <option value="0">-- Select Warehouse --</option>
@@ -45,7 +51,12 @@
                     <ValidationMessage For="() => _form.WarehouseId" class="text-xs text-[#E11D48] mt-1" />
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Product <span class="text-[#E11D48]">*</span></label>
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Expected Date</label>
+                    <InputDate @bind-Value="_form.ExpectedDate"
+                               class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#4F46E5] focus:ring-[3px] focus:ring-[#4F46E5]/12 focus:outline-none" />
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Items (Product) <span class="text-[#E11D48]">*</span></label>
                     <InputSelect @bind-Value="_form.ProductId"
                                  class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#4F46E5] focus:ring-[3px] focus:ring-[#4F46E5]/12 focus:outline-none">
                         <option value="0">-- Select Product --</option>
@@ -63,9 +74,9 @@
                     <ValidationMessage For="() => _form.OrderedQty" class="text-xs text-[#E11D48] mt-1" />
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Expected Delivery Date</label>
-                    <InputDate @bind-Value="_form.ExpectedDate"
-                               class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#4F46E5] focus:ring-[3px] focus:ring-[#4F46E5]/12 focus:outline-none" />
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Status</label>
+                    <input disabled value="Draft"
+                           class="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900/60 text-sm text-slate-500 cursor-not-allowed" />
                 </div>
             </div>
             @if (!string.IsNullOrWhiteSpace(_error))
@@ -76,10 +87,7 @@
     </BodyContent>
 
     <FooterLeft>
-        <a href="/inbound/purchase-orders"
-           class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-white dark:bg-[#141824] border border-[#CBD5E1] dark:border-slate-700 text-xs font-semibold text-[#334155] dark:text-slate-200 hover:bg-[#F1F5F9] dark:hover:bg-slate-800 transition-colors">
-            <span>← Back</span>
-        </a>
+        <BackButton FallbackUrl="/inbound/purchase-orders" />
     </FooterLeft>
 
     <FooterRight>
@@ -98,9 +106,6 @@
     protected override async Task OnInitializedAsync()
     {
         await MasterData.EnsureLoadedAsync();
-        _form.SupplierId = MasterData.Suppliers.FirstOrDefault()?.Id ?? 0;
-        _form.WarehouseId = SidebarState.SelectedWarehouseId ?? MasterData.Warehouses.FirstOrDefault()?.Id ?? 0;
-        _form.ProductId = MasterData.Products.FirstOrDefault()?.Id ?? 0;
     }
 
     private async Task CreateAsync()

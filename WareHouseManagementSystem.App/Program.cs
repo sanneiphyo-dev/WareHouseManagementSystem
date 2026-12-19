@@ -17,6 +17,7 @@ builder.Services.AddScoped<AuthApiClient>();
 builder.Services.AddScoped<WmsApiClient>();
 builder.Services.AddScoped<MasterDataCacheService>();
 builder.Services.AddScoped<SidebarStateService>();
+builder.Services.AddScoped<NavigationHistoryService>();
 builder.Services.AddScoped<ToastService>();
 
 var app = builder.Build();

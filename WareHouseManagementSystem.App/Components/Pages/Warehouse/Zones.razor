@@ -10,7 +10,7 @@
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 
-<PageTitle>Zones Directory · ApexWMS</PageTitle>
+<PageTitle>Zones Directory · KargoCore</PageTitle>
 
 <div class="space-y-5">
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -172,10 +172,10 @@
                                 <td class="text-right">
                                     <RowActionButtons DetailUrl="@($"/zones/{z.Id}")"
                                                       EditUrl="@($"/zones/{z.Id}/edit")"
-                                                      DeleteUrl="@($"/zones/{z.Id}/delete")"
                                                       CanRead="@AuthSession.HasPermission("warehouse:view")"
                                                       CanEdit="@AuthSession.HasPermission("warehouse:manage")"
-                                                      CanDelete="@AuthSession.HasPermission("warehouse:manage")" />
+                                                      CanDelete="@AuthSession.HasPermission("warehouse:manage")"
+                                                      OnDeleteClick="() => OpenDeleteModal(z)" />
                                 </td>
                             </tr>
                         }
@@ -190,6 +190,14 @@
                        OnPageChanged="p => _page = p" />
     </section>
 </div>
+
+<ConfirmDeleteModal IsOpen="@(_deleteTarget is not null)"
+                    Title="Delete Zone"
+                    Message="@($"Are you sure you want to delete zone {_deleteTarget?.Name} ({_deleteTarget?.Code})? This action cannot be undone.")"
+                    ErrorMessage="@_deleteError"
+                    IsBusy="@_deleting"
+                    OnCancel="CloseDeleteModal"
+                    OnConfirm="ConfirmDeleteAsync" />
 
 @code {
     private const int PageSize = 5;
@@ -271,6 +279,47 @@
     };
 
     private static string GetZoneStatus(double util) => util >= 95 ? "Full" : util >= 90 ? "Near Capacity" : "Active";
+
+    private ZoneResponse? _deleteTarget;
+    private bool _deleting;
+    private string? _deleteError;
+
+    private void OpenDeleteModal(ZoneResponse z)
+    {
+        _deleteError = null;
+        _deleteTarget = z;
+    }
+
+    private void CloseDeleteModal()
+    {
+        if (_deleting) return;
+        _deleteTarget = null;
+        _deleteError = null;
+    }
+
+    private async Task ConfirmDeleteAsync()
+    {
+        if (_deleteTarget is null) return;
+        _deleting = true;
+        _deleteError = null;
+        try
+        {
+            var res = await WmsApi.DeleteZoneAsync(_deleteTarget.Id);
+            if (res.IsSuccess)
+            {
+                _deleteTarget = null;
+                await MasterData.RefreshWarehousesAsync();
+                Toast.Show("Zone deleted.");
+                await LoadAllAsync(false);
+                if (_page > TotalPages) _page = TotalPages;
+            }
+            else
+            {
+                _deleteError = res.Message ?? "Cannot delete zone.";
+            }
+        }
+        finally { _deleting = false; }
+    }
 
     private static string FormatZoneType(string t) => t.ToUpperInvariant() switch
     {

@@ -1,6 +1,5 @@
 @page "/inbound/purchase-orders/{Id:int}"
 @page "/inbound/purchase-orders/{Id:int}/edit"
-@page "/inbound/purchase-orders/{Id:int}/delete"
 @using WarehouseManagementSystem.Api.Features.Inbound
 @using WareHouseManagementSystem.App.Services
 @inject WmsApiClient WmsApi
@@ -9,7 +8,7 @@
 @inject ToastService Toast
 @inject NavigationManager Nav
 
-<PageTitle>@PageHeading · ApexWMS</PageTitle>
+<PageTitle>@PageHeading · KargoCore</PageTitle>
 
 <EntityCardShell PageTitle="@PageHeading"
                  Subtitle="@PageSubtitle"
@@ -22,21 +21,21 @@
                  EntitySubtitle="@GetSubtitle()"
                  StatusLabel="@(_item is not null ? ((EnumPurchaseOrderStatus)_item.Status).ToString() : null)">
     <BodyContent>
-        @if ((Mode == "detail" || Mode == "edit") && _item is not null)
+        @if (Mode == "detail" && _item is not null)
         {
             var supName = MasterData.Suppliers.FirstOrDefault(s => s.Id == _item.SupplierId)?.Name ?? $"Supplier #{_item.SupplierId}";
             var whName = MasterData.Warehouses.FirstOrDefault(w => w.Id == _item.WarehouseId)?.Name ?? $"WH #{_item.WarehouseId}";
             <div class="space-y-5">
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <DetailInfoTile Label="Supplier" Value="@supName" Icon="truck" />
-                    <DetailInfoTile Label="Destination Warehouse" Value="@whName" Icon="warehouse" />
-                    <DetailInfoTile Label="Expected Delivery Date" Value="@(_item.ExpectedDate?.ToString("yyyy-MM-dd"))" EmptyText="Not scheduled" Icon="calendar" />
+                    <DetailInfoTile Label="Warehouse" Value="@whName" Icon="warehouse" />
+                    <DetailInfoTile Label="Expected Date" Value="@(_item.ExpectedDate?.ToString("yyyy-MM-dd"))" EmptyText="Not scheduled" Icon="calendar" />
                     <DetailInfoTile Label="Created Date" Value="@_item.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd")" Icon="calendar" />
                 </div>
 
                 <div class="rounded-[10px] border border-slate-200/80 dark:border-slate-800 overflow-hidden">
                     <div class="px-4 py-2.5 bg-[#F8FAFC] dark:bg-[#0f1320] border-b border-slate-200/80 dark:border-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300">
-                        Order Line Items (@_item.Items.Count)
+                        Items (@_item.Items.Count)
                     </div>
                     <table class="sh-table">
                         <thead><tr><th>Product</th><th class="text-right">Ordered</th><th class="text-right">Received</th></tr></thead>
@@ -55,19 +54,66 @@
                 </div>
             </div>
         }
-        else if (_item is not null)
+        else if (Mode == "edit" && _item is not null)
         {
-            <div class="p-4 rounded-[10px] bg-[#FFE4E6]/70 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-xs text-[#BE123C] dark:text-rose-300">
-                <strong>Destructive Action:</strong> Cancelling Purchase Order <strong>@_item.PoNumber</strong> prevents further goods receipts against this order.
+            var supName = MasterData.Suppliers.FirstOrDefault(s => s.Id == _item.SupplierId)?.Name ?? $"Supplier #{_item.SupplierId}";
+            var whName = MasterData.Warehouses.FirstOrDefault(w => w.Id == _item.WarehouseId)?.Name ?? $"WH #{_item.WarehouseId}";
+            <div class="space-y-5">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-[1.15rem]">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">PO Number</label>
+                        <input disabled value="@_item.PoNumber"
+                               class="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900/60 text-sm font-mono text-slate-500 cursor-not-allowed" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Supplier</label>
+                        <input disabled value="@supName"
+                               class="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900/60 text-sm text-slate-500 cursor-not-allowed" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Warehouse</label>
+                        <input disabled value="@whName"
+                               class="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900/60 text-sm text-slate-500 cursor-not-allowed" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Expected Date</label>
+                        <input disabled value="@(_item.ExpectedDate?.ToString("yyyy-MM-dd") ?? "—")"
+                               class="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900/60 text-sm font-mono text-slate-500 cursor-not-allowed" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Items</label>
+                        <input disabled value="@($"{_item.Items.Count} lines ({_item.Items.Sum(i => i.OrderedQty):#,##0} units)")"
+                               class="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900/60 text-sm text-slate-500 cursor-not-allowed" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Status</label>
+                        <input disabled value="@((EnumPurchaseOrderStatus)_item.Status)"
+                               class="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900/60 text-sm text-slate-500 cursor-not-allowed" />
+                    </div>
+                </div>
+
+                <div class="rounded-[10px] border border-slate-200/80 dark:border-slate-800 overflow-hidden">
+                    <table class="sh-table">
+                        <thead><tr><th>Product</th><th class="text-right">Ordered</th><th class="text-right">Received</th></tr></thead>
+                        <tbody>
+                            @foreach (var line in _item.Items)
+                            {
+                                var prod = MasterData.Products.FirstOrDefault(p => p.Id == line.ProductId);
+                                <tr>
+                                    <td class="font-medium">@(prod is not null ? $"{prod.Sku} — {prod.Name}" : $"Product #{line.ProductId}")</td>
+                                    <td class="text-right tabular-nums">@line.OrderedQty.ToString("#,##0.##")</td>
+                                    <td class="text-right tabular-nums">@line.ReceivedQty.ToString("#,##0.##")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
             </div>
         }
     </BodyContent>
 
     <FooterLeft>
-        <a href="@(Mode == "edit" ? $"/inbound/purchase-orders/{Id}" : "/inbound/purchase-orders")"
-           class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-white dark:bg-[#141824] border border-[#CBD5E1] dark:border-slate-700 text-xs font-semibold text-[#334155] dark:text-slate-200 hover:bg-[#F1F5F9] dark:hover:bg-slate-800 transition-colors">
-            <span>← Back</span>
-        </a>
+        <BackButton FallbackUrl="/inbound/purchase-orders" />
     </FooterLeft>
 
     <FooterRight>
@@ -79,14 +125,14 @@
             }
             @if (_item.Status is (int)EnumPurchaseOrderStatus.Draft or (int)EnumPurchaseOrderStatus.Approved && AuthSession.HasPermission("po:cancel"))
             {
-                <a href="@($"/inbound/purchase-orders/{Id}/delete")" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-semibold shadow-xs transition-colors"><span>Cancel PO</span></a>
+                <button type="button" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer" @onclick="OpenDeleteModal"><span>Cancel PO</span></button>
             }
         }
         else if (Mode == "edit" && _item is not null)
         {
             @if (_item.Status is (int)EnumPurchaseOrderStatus.Draft or (int)EnumPurchaseOrderStatus.Approved && AuthSession.HasPermission("po:cancel"))
             {
-                <a href="@($"/inbound/purchase-orders/{Id}/delete")" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-semibold shadow-xs transition-colors"><span>Cancel PO</span></a>
+                <button type="button" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer" @onclick="OpenDeleteModal"><span>Cancel PO</span></button>
             }
             @if (_item.Status == (int)EnumPurchaseOrderStatus.Draft && AuthSession.HasPermission("po:approve"))
             {
@@ -97,36 +143,36 @@
                 </button>
             }
         }
-        else if (_item is not null)
-        {
-            <button type="button" disabled="@_busy"
-                    class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] disabled:opacity-60 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
-                    @onclick="CancelPoAsync">
-                <span>@(_busy ? "Cancelling..." : "Confirm Cancel PO")</span>
-            </button>
-        }
     </FooterRight>
 </EntityCardShell>
+
+<ConfirmDeleteModal IsOpen="@_deleteModalOpen"
+                    Title="Cancel Purchase Order"
+                    Message="@($"Are you sure you want to cancel Purchase Order {_item?.PoNumber}? This prevents further goods receipts.")"
+                    ConfirmText="Confirm Cancel PO"
+                    BusyText="Cancelling..."
+                    ErrorMessage="@_deleteError"
+                    IsBusy="@_busy"
+                    OnCancel="CloseDeleteModal"
+                    OnConfirm="CancelPoAsync" />
 
 @code {
     [Parameter] public int Id { get; set; }
     private string Mode => Nav.ToBaseRelativePath(Nav.Uri).Trim('/').ToLowerInvariant() switch
     {
         var p when p.EndsWith("/edit") => "edit",
-        var p when p.EndsWith("/delete") => "delete",
         _ => "detail"
     };
 
-    private string PageHeading => Mode switch { "edit" => "Manage Purchase Order", "delete" => "Cancel Purchase Order", _ => "Purchase Order Details" };
-    private string PageSubtitle => Mode switch
-    {
-        "edit" => "Approve draft purchase orders or manage order status.",
-        "delete" => "Confirm cancellation of this purchase order.",
-        _ => "View supplier details, destination warehouse, and ordered SKUs."
-    };
+    private string PageHeading => Mode == "edit" ? "Manage Purchase Order" : "Purchase Order Details";
+    private string PageSubtitle => Mode == "edit"
+        ? "Approve draft purchase orders or manage order status."
+        : "View supplier details, destination warehouse, and ordered SKUs.";
 
     private bool _loading = true;
     private bool _busy;
+    private bool _deleteModalOpen;
+    private string? _deleteError;
     private PurchaseOrderResponse? _item;
 
     protected override async Task OnParametersSetAsync()
@@ -164,18 +210,33 @@
         finally { _busy = false; }
     }
 
+    private void OpenDeleteModal()
+    {
+        _deleteError = null;
+        _deleteModalOpen = true;
+    }
+
+    private void CloseDeleteModal()
+    {
+        if (_busy) return;
+        _deleteModalOpen = false;
+        _deleteError = null;
+    }
+
     private async Task CancelPoAsync()
     {
         _busy = true;
+        _deleteError = null;
         try
         {
             var res = await WmsApi.CancelPurchaseOrderAsync(Id);
             if (res.IsSuccess)
             {
+                _deleteModalOpen = false;
                 Toast.Show("Purchase order cancelled.");
                 Nav.NavigateTo("/inbound/purchase-orders");
             }
-            else Toast.Show(res.Message ?? "Failed to cancel PO.", "error");
+            else _deleteError = res.Message ?? "Failed to cancel PO.";
         }
         finally { _busy = false; }
     }

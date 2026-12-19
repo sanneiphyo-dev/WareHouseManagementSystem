@@ -110,7 +110,7 @@ public class ProductService(
                 return Result<ProductResponse>.ValidationError("SKU and product name are required.");
             }
 
-            var trackingType = request.TrackingType.Trim().ToUpperInvariant();
+            var trackingType = (request.TrackingType ?? string.Empty).Trim().ToUpperInvariant();
             if (!AllowedTrackingTypes.Contains(trackingType))
             {
                 return Result<ProductResponse>.ValidationError("TrackingType must be NONE, BATCH, or SERIAL.");
@@ -129,13 +129,10 @@ public class ProductService(
                 return Result<ProductResponse>.NotFound("Base UOM not found.");
             }
 
-            if (request.CategoryId.HasValue)
+            var categoryError = await ValidateCategoryAsync(request.CategoryId, cancellationToken);
+            if (categoryError is not null)
             {
-                var catExists = await db.TblCategories.AsNoTracking().AnyAsync(c => c.Id == request.CategoryId.Value, cancellationToken);
-                if (!catExists)
-                {
-                    return Result<ProductResponse>.NotFound("Category not found.");
-                }
+                return categoryError;
             }
 
             var entity = new TblProduct
@@ -175,10 +172,16 @@ public class ProductService(
                 return Result<ProductResponse>.ValidationError("Product name is required.");
             }
 
-            var trackingType = request.TrackingType.Trim().ToUpperInvariant();
+            var trackingType = (request.TrackingType ?? string.Empty).Trim().ToUpperInvariant();
             if (!AllowedTrackingTypes.Contains(trackingType))
             {
                 return Result<ProductResponse>.ValidationError("TrackingType must be NONE, BATCH, or SERIAL.");
+            }
+
+            var categoryError = await ValidateCategoryAsync(request.CategoryId, cancellationToken);
+            if (categoryError is not null)
+            {
+                return categoryError;
             }
 
             var entity = await db.TblProducts.FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
@@ -254,6 +257,53 @@ public class ProductService(
             logger.LogError(ex, "[WarehouseManagementSystem.Api] AddUomConversionAsync => Unexpected error for ProductId {ProductId}", productId);
             return Result<UomConversionResponse>.SystemError();
         }
+    }
+
+    public async Task<Result<bool>> DeleteProductAsync(int id, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var entity = await db.TblProducts.FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
+            if (entity is null)
+            {
+                return Result<bool>.NotFound("Product not found.");
+            }
+
+            var hasStock = await db.TblInventoryBalances.AsNoTracking()
+                .AnyAsync(b => b.ProductId == id && b.QtyOnHand > 0, cancellationToken);
+            if (hasStock)
+            {
+                return Result<bool>.Conflict("Cannot delete product with active inventory balances.");
+            }
+
+            var inPo = await db.TblPurchaseOrderItems.AsNoTracking()
+                .AnyAsync(i => i.ProductId == id, cancellationToken);
+            if (inPo)
+            {
+                return Result<bool>.Conflict("Cannot delete product referenced in purchase orders.");
+            }
+
+            db.TblProducts.Remove(entity);
+            await db.SaveChangesAsync(cancellationToken);
+            return Result<bool>.Success(true, "Product deleted.");
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "[WarehouseManagementSystem.Api] DeleteProductAsync => Unexpected error for Id {Id}", id);
+            return Result<bool>.SystemError();
+        }
+    }
+
+    private async Task<Result<ProductResponse>?> ValidateCategoryAsync(int? categoryId, CancellationToken cancellationToken)
+    {
+        if (!categoryId.HasValue || categoryId.Value <= 0)
+        {
+            return Result<ProductResponse>.ValidationError("Product category is required.");
+        }
+
+        var exists = await db.TblCategories.AsNoTracking()
+            .AnyAsync(c => c.Id == categoryId.Value, cancellationToken);
+        return exists ? null : Result<ProductResponse>.NotFound("Category not found.");
     }
 
     private static ProductResponse ToProductResponse(TblProduct p) => new()

@@ -1,6 +1,5 @@
 @page "/warehouses/{Id:int}"
 @page "/warehouses/{Id:int}/edit"
-@page "/warehouses/{Id:int}/delete"
 @using System.ComponentModel.DataAnnotations
 @using WarehouseManagementSystem.Api.Features.Warehouse
 @using WareHouseManagementSystem.App.Services
@@ -10,7 +9,7 @@
 @inject ToastService Toast
 @inject NavigationManager Nav
 
-<PageTitle>@PageHeading · ApexWMS</PageTitle>
+<PageTitle>@PageHeading · KargoCore</PageTitle>
 
 <EntityCardShell PageTitle="@PageHeading"
                  Subtitle="@PageSubtitle"
@@ -36,11 +35,14 @@
         }
         else if (Mode == "edit" && _item is not null)
         {
+            var zoneCount = MasterData.AllZones.Count(z => z.WarehouseId == Id);
+            var cap = WarehouseDisplayHelper.GetCapacityM3(_item);
+            var util = WarehouseDisplayHelper.GetUtilization(_item);
             <EditForm id="wh-edit-form" Model="_form" OnValidSubmit="SaveAsync" class="space-y-5">
                 <DataAnnotationsValidator />
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-[1.15rem]">
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Warehouse Code</label>
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Code</label>
                         <input disabled value="@_item.Code"
                                class="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900/60 text-sm font-mono text-slate-500 cursor-not-allowed" />
                     </div>
@@ -50,10 +52,37 @@
                                    class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#4F46E5] focus:ring-[3px] focus:ring-[#4F46E5]/12 focus:outline-none" />
                         <ValidationMessage For="() => _form.Name" class="text-xs text-[#E11D48] mt-1" />
                     </div>
-                    <div class="sm:col-span-2">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Region <span class="text-[#E11D48]">*</span></label>
+                        <InputSelect @bind-Value="_form.Region"
+                                     class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#4F46E5] focus:ring-[3px] focus:ring-[#4F46E5]/12 focus:outline-none">
+                            <option value="">-- Select Region --</option>
+                            <option value="Yangon">Yangon</option>
+                            <option value="Mandalay">Mandalay</option>
+                            <option value="Bago">Bago</option>
+                            <option value="Naypyidaw">Naypyidaw</option>
+                        </InputSelect>
+                        <ValidationMessage For="() => _form.Region" class="text-xs text-[#E11D48] mt-1" />
+                    </div>
+                    <div>
                         <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Address</label>
                         <InputText @bind-Value="_form.Address"
                                    class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#4F46E5] focus:ring-[3px] focus:ring-[#4F46E5]/12 focus:outline-none" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Zones</label>
+                        <input disabled value="@($"{zoneCount} zones")"
+                               class="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900/60 text-sm text-slate-500 cursor-not-allowed" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Capacity</label>
+                        <input disabled value="@($"{cap:#,##0} m³")"
+                               class="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900/60 text-sm text-slate-500 cursor-not-allowed" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Utilization</label>
+                        <input disabled value="@($"{util:0.0}%")"
+                               class="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900/60 text-sm text-slate-500 cursor-not-allowed" />
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Status</label>
@@ -69,25 +98,10 @@
                 }
             </EditForm>
         }
-        else if (_item is not null)
-        {
-            <div class="space-y-4">
-                <div class="p-4 rounded-[10px] bg-[#FFE4E6]/70 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-xs text-[#BE123C] dark:text-rose-300">
-                    <strong>Destructive Action:</strong> Deleting warehouse <strong>@_item.Name</strong> (@_item.Code) cannot be undone. Warehouses with active zones or inventory cannot be deleted.
-                </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <DetailInfoTile Label="Warehouse Code" Value="@_item.Code" Monospace="true" Icon="hash" />
-                    <DetailInfoTile Label="Address" Value="@_item.Address" EmptyText="No address set" Icon="map" />
-                </div>
-            </div>
-        }
     </BodyContent>
 
     <FooterLeft>
-        <a href="@(Mode == "edit" ? $"/warehouses/{Id}" : "/warehouses")"
-           class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-white dark:bg-[#141824] border border-[#CBD5E1] dark:border-slate-700 text-xs font-semibold text-[#334155] dark:text-slate-200 hover:bg-[#F1F5F9] dark:hover:bg-slate-800 transition-colors">
-            <span>← Back</span>
-        </a>
+        <BackButton FallbackUrl="/warehouses" />
     </FooterLeft>
 
     <FooterRight>
@@ -99,36 +113,38 @@
                    class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold shadow-xs transition-colors">
                     <span>Edit</span>
                 </a>
-                <a href="@($"/warehouses/{Id}/delete")"
-                   class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-semibold shadow-xs transition-colors">
+                <button type="button"
+                        class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                        @onclick="OpenDeleteModal">
                     <span>Delete</span>
-                </a>
+                </button>
             }
         }
         else if (Mode == "edit")
         {
             @if (AuthSession.HasPermission("warehouse:manage"))
             {
-                <a href="@($"/warehouses/{Id}/delete")"
-                   class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-semibold shadow-xs transition-colors">
+                <button type="button"
+                        class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                        @onclick="OpenDeleteModal">
                     <span>Delete</span>
-                </a>
+                </button>
             }
             <button type="submit" form="wh-edit-form" disabled="@_busy"
                     class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-60 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer">
                 <span>@(_busy ? "Saving..." : "Save Changes")</span>
             </button>
         }
-        else
-        {
-            <button type="button" disabled="@_busy"
-                    class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] disabled:opacity-60 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
-                    @onclick="DeleteAsync">
-                <span>@(_busy ? "Deleting..." : "Confirm Delete")</span>
-            </button>
-        }
     </FooterRight>
 </EntityCardShell>
+
+<ConfirmDeleteModal IsOpen="@_deleteModalOpen"
+                    Title="Delete Warehouse"
+                    Message="@($"Are you sure you want to delete warehouse {_item?.Name} ({_item?.Code})? This action cannot be undone.")"
+                    ErrorMessage="@_deleteError"
+                    IsBusy="@_busy"
+                    OnCancel="CloseDeleteModal"
+                    OnConfirm="DeleteAsync" />
 
 @code {
     [Parameter] public int Id { get; set; }
@@ -136,27 +152,20 @@
     private string Mode => Nav.ToBaseRelativePath(Nav.Uri).Trim('/').ToLowerInvariant() switch
     {
         var p when p.EndsWith("/edit") => "edit",
-        var p when p.EndsWith("/delete") => "delete",
         _ => "detail"
     };
 
-    private string PageHeading => Mode switch
-    {
-        "edit" => "Edit Warehouse",
-        "delete" => "Delete Warehouse",
-        _ => "Warehouse Details"
-    };
+    private string PageHeading => Mode == "edit" ? "Edit Warehouse" : "Warehouse Details";
 
-    private string PageSubtitle => Mode switch
-    {
-        "edit" => "Modify warehouse details, address, and operational status.",
-        "delete" => "Verify warehouse details before permanent removal.",
-        _ => "View facility overview, configured zones, and active locations."
-    };
+    private string PageSubtitle => Mode == "edit"
+        ? "Modify warehouse details, address, and operational status."
+        : "View facility overview, configured zones, and active locations.";
 
     private bool _loading = true;
     private bool _busy;
+    private bool _deleteModalOpen;
     private string? _error;
+    private string? _deleteError;
     private WarehouseResponse? _item;
     private WarehouseFormModel _form = new();
 
@@ -173,6 +182,7 @@
                 _form = new WarehouseFormModel
                 {
                     Name = _item.Name,
+                    Region = InferRegion(_item),
                     Address = _item.Address ?? string.Empty,
                     IsActive = _item.IsActive
                 };
@@ -187,10 +197,14 @@
         _busy = true;
         try
         {
+            var resolvedAddress = string.IsNullOrWhiteSpace(_form.Address)
+                ? _form.Region
+                : (_form.Address.Contains(_form.Region, StringComparison.OrdinalIgnoreCase) ? _form.Address.Trim() : $"{_form.Address.Trim()}, {_form.Region}");
+
             var res = await WmsApi.UpdateWarehouseAsync(Id, new UpdateWarehouseRequest
             {
                 Name = _form.Name.Trim(),
-                Address = string.IsNullOrWhiteSpace(_form.Address) ? null : _form.Address.Trim(),
+                Address = resolvedAddress,
                 IsActive = _form.IsActive
             });
             if (res.IsSuccess)
@@ -204,30 +218,48 @@
         finally { _busy = false; }
     }
 
+    private void OpenDeleteModal()
+    {
+        _deleteError = null;
+        _deleteModalOpen = true;
+    }
+
+    private void CloseDeleteModal()
+    {
+        if (_busy) return;
+        _deleteModalOpen = false;
+        _deleteError = null;
+    }
+
     private async Task DeleteAsync()
     {
         _busy = true;
+        _deleteError = null;
         try
         {
             var res = await WmsApi.DeleteWarehouseAsync(Id);
             if (res.IsSuccess)
             {
+                _deleteModalOpen = false;
                 await MasterData.RefreshWarehousesAsync();
                 Toast.Show("Warehouse deleted.");
                 Nav.NavigateTo("/warehouses");
             }
-            else Toast.Show(res.Message ?? "Cannot delete warehouse.", "error");
+            else _deleteError = res.Message ?? "Cannot delete warehouse.";
         }
         finally { _busy = false; }
     }
 
-    private static string GetAvatarText(string? code)
-        => string.IsNullOrWhiteSpace(code) ? "WH" : code.Length >= 2 ? code[..2].ToUpperInvariant() : code.ToUpperInvariant();
+    private static string GetAvatarText(string? code) => WarehouseDisplayHelper.GetAvatarText(code);
+
+    private static string InferRegion(WarehouseResponse wh) => WarehouseDisplayHelper.InferRegion(wh);
 
     private sealed class WarehouseFormModel
     {
         [Required(ErrorMessage = "Warehouse name is required.")]
         public string Name { get; set; } = string.Empty;
+        [Required(ErrorMessage = "Region is required.")]
+        public string Region { get; set; } = string.Empty;
         public string Address { get; set; } = string.Empty;
         public bool IsActive { get; set; } = true;
     }

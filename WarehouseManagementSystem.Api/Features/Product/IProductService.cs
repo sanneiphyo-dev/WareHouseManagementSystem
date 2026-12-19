@@ -10,4 +10,5 @@ public interface IProductService
     Task<Result<ProductResponse>> CreateProductAsync(CreateProductRequest request, CancellationToken cancellationToken = default);
     Task<Result<ProductResponse>> UpdateProductAsync(int id, UpdateProductRequest request, CancellationToken cancellationToken = default);
     Task<Result<UomConversionResponse>> AddUomConversionAsync(int productId, CreateUomConversionRequest request, CancellationToken cancellationToken = default);
+    Task<Result<bool>> DeleteProductAsync(int id, CancellationToken cancellationToken = default);
 }

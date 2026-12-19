@@ -80,6 +80,13 @@
                         <input type="checkbox" @bind="_form.IsPickable" class="w-4 h-4 rounded border-slate-300 text-[#4F46E5] cursor-pointer" />
                     </div>
                 </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Bin Status</label>
+                    <div class="flex items-center justify-between px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0f1320]">
+                        <span class="text-sm font-medium text-slate-700 dark:text-slate-200">@(_form.IsActive ? "Active" : "Blocked")</span>
+                        <input type="checkbox" @bind="_form.IsActive" class="w-4 h-4 rounded border-slate-300 text-[#4F46E5] cursor-pointer" />
+                    </div>
+                </div>
             </div>
             @if (!string.IsNullOrWhiteSpace(_error))
             {
@@ -89,10 +96,7 @@
     </BodyContent>
 
     <FooterLeft>
-        <a href="/locations"
-           class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-white dark:bg-[#141824] border border-[#CBD5E1] dark:border-slate-700 text-xs font-semibold text-[#334155] dark:text-slate-200 hover:bg-[#F1F5F9] dark:hover:bg-slate-800 transition-colors">
-            <span>← Back</span>
-        </a>
+        <BackButton FallbackUrl="/locations" />
     </FooterLeft>
 
     <FooterRight>
@@ -111,11 +115,6 @@
     protected override async Task OnInitializedAsync()
     {
         await MasterData.EnsureLoadedAsync();
-        if (MasterData.Warehouses.Count > 0)
-        {
-            _form.WarehouseId = MasterData.Warehouses[0].Id;
-            _form.ZoneId = MasterData.AllZones.FirstOrDefault(z => z.WarehouseId == _form.WarehouseId)?.Id ?? 0;
-        }
     }
 
     private void OnWarehouseChanged(ChangeEventArgs e)
@@ -123,7 +122,7 @@
         if (int.TryParse(e.Value?.ToString(), out var wid))
         {
             _form.WarehouseId = wid;
-            _form.ZoneId = MasterData.AllZones.FirstOrDefault(z => z.WarehouseId == wid)?.Id ?? 0;
+            _form.ZoneId = 0;
         }
     }
 
@@ -148,6 +147,19 @@
             });
             if (res.IsSuccess)
             {
+                if (!_form.IsActive && res.Data is not null)
+                {
+                    await WmsApi.UpdateLocationAsync(res.Data.Id, new UpdateLocationRequest
+                    {
+                        Aisle = _form.Aisle?.Trim(),
+                        Rack = _form.Rack?.Trim(),
+                        ShelfLevel = _form.ShelfLevel?.Trim(),
+                        Bin = _form.Bin?.Trim(),
+                        MaxWeight = _form.MaxWeight,
+                        IsPickable = _form.IsPickable,
+                        IsActive = false
+                    });
+                }
                 await MasterData.RefreshWarehousesAsync();
                 Toast.Show("Location created.");
                 Nav.NavigateTo("/locations");
@@ -170,5 +182,6 @@
         public string? Bin { get; set; }
         public decimal? MaxWeight { get; set; } = 1200m;
         public bool IsPickable { get; set; } = true;
+        public bool IsActive { get; set; } = true;
     }
 }

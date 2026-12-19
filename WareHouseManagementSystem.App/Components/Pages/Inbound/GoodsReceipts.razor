@@ -9,12 +9,12 @@
 @inject ToastService Toast
 @inject NavigationManager Nav
 
-<PageTitle>Goods Receipts (GRN) · KargoCore</PageTitle>
+<PageTitle>Goods Receipts · KargoCore</PageTitle>
 
 <div class="space-y-5">
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-            <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50">Goods Receipts (GRN)</h1>
+            <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50">Goods Receipts</h1>
             <p class="text-[13px] text-slate-500 dark:text-slate-400 mt-0.5">
                 Receive inbound shipments into bin locations and commit stock balances transactionally.
             </p>
@@ -92,10 +92,10 @@
                                         }
                                         <RowActionButtons DetailUrl="@($"/inbound/goods-receipts/{grn.Id}")"
                                                           EditUrl="@($"/inbound/goods-receipts/{grn.Id}/edit")"
-                                                          DeleteUrl="@($"/inbound/goods-receipts/{grn.Id}/delete")"
                                                           CanRead="@AuthSession.HasPermission("grn:view")"
                                                           CanEdit="@AuthSession.HasPermission("grn:create")"
-                                                          CanDelete="@AuthSession.HasPermission("grn:create")" />
+                                                          CanDelete="@AuthSession.HasPermission("grn:create")"
+                                                          OnDeleteClick="() => OpenDeleteModal(grn)" />
                                     </div>
                                 </td>
                             </tr>
@@ -112,12 +112,23 @@
     </section>
 </div>
 
+<ConfirmDeleteModal IsOpen="@(_deleteTarget is not null)"
+                    Title="Goods Receipt Integrity Notice"
+                    Message="@($"Goods Receipt {_deleteTarget?.GrnNumber} is an inbound inventory ledger document and cannot be hard-deleted to preserve stock movement traceability.")"
+                    ConfirmText="Understood"
+                    OnCancel="CloseDeleteModal"
+                    OnConfirm="CloseDeleteModal" />
+
 @code {
     private const int PageSize = 5;
     private int _page = 1;
     private IReadOnlyList<GoodsReceiptResponse> _grns = [];
     private string _statusFilter = string.Empty;
     private bool _loading = true;
+    private GoodsReceiptResponse? _deleteTarget;
+
+    private void OpenDeleteModal(GoodsReceiptResponse grn) => _deleteTarget = grn;
+    private void CloseDeleteModal() => _deleteTarget = null;
 
     private int TotalPages => Math.Max(1, (int)Math.Ceiling(_grns.Count / (double)PageSize));
     private int SafePage => Math.Clamp(_page, 1, TotalPages);

@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using WarehouseManagementSystem.Api.Common;
 using WarehouseManagementSystem.Api.Features.Auth;
 using WarehouseManagementSystem.Api.Features.MasterData;
@@ -11,7 +10,7 @@ namespace WarehouseManagementSystem.Api.Features.ProductCategory;
 [Authorize]
 [Route("api/categories")]
 [ApiController]
-public class ProductCategoryController(IProductCategoryService categoryService, AppDbContext db) : ControllerBase
+public class ProductCategoryController(IProductCategoryService categoryService) : ControllerBase
 {
     [HasPermission("product:view")]
     [HttpGet]
@@ -38,25 +37,15 @@ public class ProductCategoryController(IProductCategoryService categoryService, 
         [FromBody] CreateCategoryRequest request,
         CancellationToken cancellationToken)
     {
-        var entity = await db.TblCategories.FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
-        if (entity is null) return this.ToActionResult(Result<CategoryResponse>.NotFound("Category not found."));
-        if (string.IsNullOrWhiteSpace(request.Name)) return this.ToActionResult(Result<CategoryResponse>.ValidationError("Category name is required."));
-        entity.Name = request.Name.Trim();
-        entity.ParentId = request.ParentId;
-        await db.SaveChangesAsync(cancellationToken);
-        return this.ToActionResult(Result<CategoryResponse>.Success(new CategoryResponse { Id = entity.Id, Name = entity.Name, ParentId = entity.ParentId }, "Category updated."));
+        var result = await categoryService.UpdateCategoryAsync(id, request, cancellationToken);
+        return this.ToActionResult(result);
     }
 
     [HasPermission("product:manage")]
     [HttpDelete("{id:int}")]
     public async Task<ActionResult<Result<bool>>> DeleteCategory(int id, CancellationToken cancellationToken)
     {
-        var entity = await db.TblCategories.FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
-        if (entity is null) return this.ToActionResult(Result<bool>.NotFound("Category not found."));
-        var inUse = await db.TblProducts.AsNoTracking().AnyAsync(p => p.CategoryId == id, cancellationToken);
-        if (inUse) return this.ToActionResult(Result<bool>.Conflict("Cannot delete category assigned to existing products."));
-        db.TblCategories.Remove(entity);
-        await db.SaveChangesAsync(cancellationToken);
-        return this.ToActionResult(Result<bool>.Success(true, "Category deleted."));
+        var result = await categoryService.DeleteCategoryAsync(id, cancellationToken);
+        return this.ToActionResult(result);
     }
 }

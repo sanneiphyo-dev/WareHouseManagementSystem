@@ -38,21 +38,22 @@
                                class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm font-mono text-slate-900 dark:text-slate-100 focus:border-[#4F46E5] focus:ring-[3px] focus:ring-[#4F46E5]/12 focus:outline-none" />
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Category</label>
-                    <select @bind="_form.CategoryIdStr"
-                            class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#4F46E5] focus:ring-[3px] focus:ring-[#4F46E5]/12 focus:outline-none">
-                        <option value="">-- Uncategorized --</option>
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Product Category <span class="text-[#E11D48]">*</span></label>
+                    <InputSelect @bind-Value="_form.CategoryIdStr"
+                                 class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#4F46E5] focus:ring-[3px] focus:ring-[#4F46E5]/12 focus:outline-none">
+                        @* <option value="">-- Select Product Category --</option> *@
                         @foreach (var c in MasterData.Categories)
                         {
                             <option value="@c.Id">@c.Name</option>
                         }
-                    </select>
+                    </InputSelect>
+                    <ValidationMessage For="() => _form.CategoryIdStr" class="text-xs text-[#E11D48] mt-1" />
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Base UOM <span class="text-[#E11D48]">*</span></label>
                     <InputSelect @bind-Value="_form.BaseUomId"
                                  class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#4F46E5] focus:ring-[3px] focus:ring-[#4F46E5]/12 focus:outline-none">
-                        <option value="0">-- Select UOM --</option>
+                        @* <option value="0">-- Select UOM --</option> *@
                         @foreach (var u in MasterData.Uoms)
                         {
                             <option value="@u.Id">@u.Code - @u.Name</option>
@@ -61,18 +62,27 @@
                     <ValidationMessage For="() => _form.BaseUomId" class="text-xs text-[#E11D48] mt-1" />
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Tracking Type</label>
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Tracking Type <span class="text-[#E11D48]">*</span></label>
                     <InputSelect @bind-Value="_form.TrackingType"
                                  class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#4F46E5] focus:ring-[3px] focus:ring-[#4F46E5]/12 focus:outline-none">
+                        @* <option value="">-- Select Tracking Type --</option> *@
                         <option value="NONE">Standard (NONE)</option>
                         <option value="BATCH">Batch / FEFO (BATCH)</option>
                         <option value="SERIAL">Serial Number (SERIAL)</option>
                     </InputSelect>
+                    <ValidationMessage For="() => _form.TrackingType" class="text-xs text-[#E11D48] mt-1" />
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Reorder Level</label>
                     <InputNumber @bind-Value="_form.ReorderLevel"
                                  class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#4F46E5] focus:ring-[3px] focus:ring-[#4F46E5]/12 focus:outline-none" />
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Status</label>
+                    <div class="flex items-center justify-between px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0f1320]">
+                        <span class="text-sm font-medium text-slate-700 dark:text-slate-200">@(_form.IsActive ? "Active" : "Inactive")</span>
+                        <input type="checkbox" @bind="_form.IsActive" class="w-4 h-4 rounded border-slate-300 text-[#4F46E5] cursor-pointer" />
+                    </div>
                 </div>
             </div>
             @if (!string.IsNullOrWhiteSpace(_error))
@@ -83,10 +93,7 @@
     </BodyContent>
 
     <FooterLeft>
-        <a href="/products"
-           class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-white dark:bg-[#141824] border border-[#CBD5E1] dark:border-slate-700 text-xs font-semibold text-[#334155] dark:text-slate-200 hover:bg-[#F1F5F9] dark:hover:bg-slate-800 transition-colors">
-            <span>← Back</span>
-        </a>
+        <BackButton FallbackUrl="/products" />
     </FooterLeft>
 
     <FooterRight>
@@ -105,13 +112,12 @@
     protected override async Task OnInitializedAsync()
     {
         await MasterData.EnsureLoadedAsync();
-        if (MasterData.Uoms.Count > 0)
-            _form.BaseUomId = MasterData.Uoms[0].Id;
     }
 
     private async Task CreateAsync()
     {
         _error = null;
+        if (!int.TryParse(_form.CategoryIdStr, out var cid) || cid <= 0) { _error = "Product category is required."; return; }
         if (_form.BaseUomId <= 0) { _error = "Base UOM is required."; return; }
         _busy = true;
         try
@@ -121,13 +127,24 @@
                 Sku = _form.Sku.Trim().ToUpperInvariant(),
                 Name = _form.Name.Trim(),
                 Barcode = string.IsNullOrWhiteSpace(_form.Barcode) ? null : _form.Barcode.Trim(),
-                CategoryId = int.TryParse(_form.CategoryIdStr, out var cid) ? cid : null,
+                CategoryId = cid,
                 BaseUomId = _form.BaseUomId,
                 TrackingType = _form.TrackingType,
                 ReorderLevel = _form.ReorderLevel
             });
             if (res.IsSuccess)
             {
+                if (!_form.IsActive && res.Data is not null)
+                {
+                    await WmsApi.UpdateProductAsync(res.Data.Id, new UpdateProductRequest
+                    {
+                        Name = _form.Name.Trim(),
+                        Barcode = string.IsNullOrWhiteSpace(_form.Barcode) ? null : _form.Barcode.Trim(),
+                        CategoryId = int.TryParse(_form.CategoryIdStr, out var cid2) ? cid2 : null,
+                        ReorderLevel = _form.ReorderLevel,
+                        IsActive = false
+                    });
+                }
                 await MasterData.RefreshCatalogAsync();
                 Toast.Show("Product created.");
                 Nav.NavigateTo("/products");
@@ -144,10 +161,13 @@
         [Required(ErrorMessage = "Product name is required.")]
         public string Name { get; set; } = string.Empty;
         public string? Barcode { get; set; }
+        [Required(ErrorMessage = "Product category is required.")]
         public string CategoryIdStr { get; set; } = string.Empty;
         [Range(1, int.MaxValue, ErrorMessage = "Base UOM is required.")]
         public int BaseUomId { get; set; }
-        public string TrackingType { get; set; } = "NONE";
+        [Required(ErrorMessage = "Tracking type is required.")]
+        public string TrackingType { get; set; } = string.Empty;
         public decimal ReorderLevel { get; set; } = 50m;
+        public bool IsActive { get; set; } = true;
     }
 }

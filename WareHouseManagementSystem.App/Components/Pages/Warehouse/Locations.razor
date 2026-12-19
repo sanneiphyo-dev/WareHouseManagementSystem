@@ -14,7 +14,7 @@
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 
-<PageTitle>Locations &amp; Bin Map · ApexWMS</PageTitle>
+<PageTitle>Locations &amp; Bin Map · KargoCore</PageTitle>
 
 <div class="space-y-5">
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -204,10 +204,10 @@
                                     <td class="text-right" @onclick:stopPropagation="true">
                                         <RowActionButtons DetailUrl="@($"/locations/{loc.Id}")"
                                                           EditUrl="@($"/locations/{loc.Id}/edit")"
-                                                          DeleteUrl="@($"/locations/{loc.Id}/delete")"
                                                           CanRead="@AuthSession.HasPermission("location:view")"
                                                           CanEdit="@AuthSession.HasPermission("location:manage")"
-                                                          CanDelete="@AuthSession.HasPermission("location:manage")" />
+                                                          CanDelete="@AuthSession.HasPermission("location:manage")"
+                                                          OnDeleteClick="() => OpenDeleteModal(loc)" />
                                     </td>
                                 </tr>
                             }
@@ -309,6 +309,14 @@
     </div>
 </div>
 
+<ConfirmDeleteModal IsOpen="@(_deleteTarget is not null)"
+                    Title="Delete Location"
+                    Message="@($"Are you sure you want to delete bin {_deleteTarget?.Code}? This action cannot be undone.")"
+                    ErrorMessage="@_deleteError"
+                    IsBusy="@_deleting"
+                    OnCancel="CloseDeleteModal"
+                    OnConfirm="ConfirmDeleteAsync" />
+
 @code {
     private const int PageSize = 5;
     private int _page = 1;
@@ -323,6 +331,47 @@
     private string _viewMode = "map";
     private bool _loading = true;
     private LocationResponse? _selectedBin;
+    private LocationResponse? _deleteTarget;
+    private bool _deleting;
+    private string? _deleteError;
+
+    private void OpenDeleteModal(LocationResponse loc)
+    {
+        _deleteError = null;
+        _deleteTarget = loc;
+    }
+
+    private void CloseDeleteModal()
+    {
+        if (_deleting) return;
+        _deleteTarget = null;
+        _deleteError = null;
+    }
+
+    private async Task ConfirmDeleteAsync()
+    {
+        if (_deleteTarget is null) return;
+        _deleting = true;
+        _deleteError = null;
+        try
+        {
+            var res = await WmsApi.DeleteLocationAsync(_deleteTarget.Id);
+            if (res.IsSuccess)
+            {
+                if (_selectedBin?.Id == _deleteTarget.Id) _selectedBin = null;
+                _deleteTarget = null;
+                await MasterData.RefreshWarehousesAsync();
+                Toast.Show("Location deleted.");
+                _locations = MasterData.AllLocations;
+                if (_page > TotalPages) _page = TotalPages;
+            }
+            else
+            {
+                _deleteError = res.Message ?? "Cannot delete location.";
+            }
+        }
+        finally { _deleting = false; }
+    }
 
     private int TotalPages => Math.Max(1, (int)Math.Ceiling(FilteredLocations.Count / (double)PageSize));
     private int SafePage => Math.Clamp(_page, 1, TotalPages);

@@ -2,8 +2,10 @@
 @using WarehouseManagementSystem.Api.Features.MasterData
 @using WareHouseManagementSystem.App.Components.UI
 @using WareHouseManagementSystem.App.Services
+@inject WmsApiClient WmsApi
 @inject MasterDataCacheService MasterData
 @inject AuthSessionService AuthSession
+@inject ToastService Toast
 @inject NavigationManager Nav
 
 <PageTitle>Customers · KargoCore</PageTitle>
@@ -81,10 +83,10 @@
                                 <td class="text-right">
                                     <RowActionButtons DetailUrl="@($"/customers/{c.Id}")"
                                                       EditUrl="@($"/customers/{c.Id}/edit")"
-                                                      DeleteUrl="@($"/customers/{c.Id}/delete")"
                                                       CanRead="@AuthSession.HasPermission("customer:view")"
                                                       CanEdit="@CanManage"
-                                                      CanDelete="@CanManage" />
+                                                      CanDelete="@CanManage"
+                                                      OnDeleteClick="() => OpenDeleteModal(c)" />
                                 </td>
                             </tr>
                         }
@@ -100,12 +102,60 @@
     </section>
 </div>
 
+<ConfirmDeleteModal IsOpen="@(_deleteTarget is not null)"
+                    Title="Delete Customer"
+                    Message="@($"Are you sure you want to delete customer {_deleteTarget?.Name} ({_deleteTarget?.Code})? This action cannot be undone.")"
+                    ErrorMessage="@_deleteError"
+                    IsBusy="@_deleting"
+                    OnCancel="CloseDeleteModal"
+                    OnConfirm="ConfirmDeleteAsync" />
+
 @code {
     private const int PageSize = 5;
     private IReadOnlyList<CustomerResponse> _customers = [];
     private string _search = string.Empty;
     private int _page = 1;
     private bool _loading = true;
+    private CustomerResponse? _deleteTarget;
+    private bool _deleting;
+    private string? _deleteError;
+
+    private void OpenDeleteModal(CustomerResponse c)
+    {
+        _deleteError = null;
+        _deleteTarget = c;
+    }
+
+    private void CloseDeleteModal()
+    {
+        if (_deleting) return;
+        _deleteTarget = null;
+        _deleteError = null;
+    }
+
+    private async Task ConfirmDeleteAsync()
+    {
+        if (_deleteTarget is null) return;
+        _deleting = true;
+        _deleteError = null;
+        try
+        {
+            var res = await WmsApi.DeleteCustomerAsync(_deleteTarget.Id);
+            if (res.IsSuccess)
+            {
+                _deleteTarget = null;
+                await MasterData.RefreshPartnersAsync();
+                Toast.Show("Customer deleted.");
+                _customers = MasterData.Customers;
+                if (_page > TotalPages) _page = TotalPages;
+            }
+            else
+            {
+                _deleteError = res.Message ?? "Cannot delete customer.";
+            }
+        }
+        finally { _deleting = false; }
+    }
 
     private bool CanManage => AuthSession.HasPermission("customer:manage");
 

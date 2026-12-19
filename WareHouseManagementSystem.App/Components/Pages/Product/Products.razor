@@ -2,8 +2,10 @@
 @using WarehouseManagementSystem.Api.Features.MasterData
 @using WareHouseManagementSystem.App.Components.UI
 @using WareHouseManagementSystem.App.Services
+@inject WmsApiClient WmsApi
 @inject MasterDataCacheService MasterData
 @inject AuthSessionService AuthSession
+@inject ToastService Toast
 @inject NavigationManager Nav
 
 <PageTitle>Products &amp; SKUs · KargoCore</PageTitle>
@@ -103,10 +105,10 @@
                                 <td class="text-right">
                                     <RowActionButtons DetailUrl="@($"/products/{p.Id}")"
                                                       EditUrl="@($"/products/{p.Id}/edit")"
-                                                      DeleteUrl="@($"/products/{p.Id}/delete")"
                                                       CanRead="@AuthSession.HasPermission("product:view")"
                                                       CanEdit="@CanManage"
-                                                      CanDelete="@CanManage" />
+                                                      CanDelete="@CanManage"
+                                                      OnDeleteClick="() => OpenDeleteModal(p)" />
                                 </td>
                             </tr>
                         }
@@ -122,6 +124,14 @@
     </section>
 </div>
 
+<ConfirmDeleteModal IsOpen="@(_deleteTarget is not null)"
+                    Title="Delete Product"
+                    Message="@($"Are you sure you want to delete {_deleteTarget?.Name} ({_deleteTarget?.Sku})? This action cannot be undone.")"
+                    ErrorMessage="@_deleteError"
+                    IsBusy="@_deleting"
+                    OnCancel="CloseDeleteModal"
+                    OnConfirm="ConfirmDeleteAsync" />
+
 @code {
     private const int PageSize = 5;
     private IReadOnlyList<ProductResponse> _products = [];
@@ -131,6 +141,46 @@
     private int _categoryFilter;
     private int _page = 1;
     private bool _loading = true;
+    private ProductResponse? _deleteTarget;
+    private bool _deleting;
+    private string? _deleteError;
+
+    private void OpenDeleteModal(ProductResponse p)
+    {
+        _deleteError = null;
+        _deleteTarget = p;
+    }
+
+    private void CloseDeleteModal()
+    {
+        if (_deleting) return;
+        _deleteTarget = null;
+        _deleteError = null;
+    }
+
+    private async Task ConfirmDeleteAsync()
+    {
+        if (_deleteTarget is null) return;
+        _deleting = true;
+        _deleteError = null;
+        try
+        {
+            var res = await WmsApi.DeleteProductAsync(_deleteTarget.Id);
+            if (res.IsSuccess)
+            {
+                _deleteTarget = null;
+                await MasterData.RefreshCatalogAsync();
+                Toast.Show("Product deleted.");
+                _products = MasterData.Products;
+                if (_page > TotalPages) _page = TotalPages;
+            }
+            else
+            {
+                _deleteError = res.Message ?? "Cannot delete product.";
+            }
+        }
+        finally { _deleting = false; }
+    }
 
     private bool CanManage => AuthSession.HasPermission("product:manage");
 
