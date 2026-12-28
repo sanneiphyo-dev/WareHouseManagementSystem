@@ -542,17 +542,27 @@ else
 
     protected override async Task OnParametersSetAsync()
     {
-        _loading = true;
         _error = null;
         _activeTab = "overview";
         _itemPage = 1;
         _grnPage = 1;
+        var masterTask = MasterData.IsLoaded ? Task.CompletedTask : MasterData.EnsureLoadedAsync();
+        var poTask = WmsApi.GetPurchaseOrdersAsync(null);
+        var grnTask = WmsApi.GetGoodsReceiptsAsync(null);
+        var usersTask = AuthSession.HasPermission("user:view")
+            ? WmsApi.GetUsersAsync(1, 100)
+            : null;
+
+        if (!masterTask.IsCompleted || !poTask.IsCompleted || !grnTask.IsCompleted)
+        {
+            _loading = true;
+        }
+
         try
         {
-            await MasterData.EnsureLoadedAsync();
-            var poTask = WmsApi.GetPurchaseOrdersAsync(null);
-            var grnTask = WmsApi.GetGoodsReceiptsAsync(null);
-            await Task.WhenAll(poTask, grnTask);
+            var tasks = new List<Task> { masterTask, poTask, grnTask };
+            if (usersTask is not null) tasks.Add(usersTask);
+            await Task.WhenAll(tasks);
 
             _item = poTask.Result.Data?.Items.FirstOrDefault(p => p.Id == Id);
             if (_item is not null)
@@ -578,16 +588,13 @@ else
                     ? AuthSession.User.FullName
                     : "Warehouse Operator";
 
-                if (AuthSession.HasPermission("user:view"))
-                {
-                    var usersRes = await WmsApi.GetUsersAsync(1, 100);
-                    var matched = usersRes.Data?.Items.FirstOrDefault(u => u.Id == _item.CreatedBy);
-                    if (matched is not null)
-                        _creatorDisplay = string.IsNullOrWhiteSpace(matched.FullName) ? matched.Username : matched.FullName;
-                }
+                var matched = usersTask is not null ? usersTask.Result.Data?.Items.FirstOrDefault(u => u.Id == _item.CreatedBy) : null;
+                if (matched is not null)
+                    _creatorDisplay = string.IsNullOrWhiteSpace(matched.FullName) ? matched.Username : matched.FullName;
 
                 if (AuthSession.HasPermission("inventory:ledger"))
                 {
+                    _loading = false;
                     var linkedGrnIds = _linkedGrns.Select(g => g.Id).ToHashSet();
                     var movRes = await WmsApi.GetRecentMovementsAsync(_item.WarehouseId, 100);
                     _movements = movRes.IsSuccess && movRes.Data is not null

@@ -46,7 +46,7 @@ public class WarehouseController(IWarehouseService warehouseService, AppDbContex
     [HasPermission("warehouse:view")]
     [HttpGet("zones")]
     public async Task<ActionResult<Result<IReadOnlyList<ZoneResponse>>>> GetZones(
-        [FromQuery] int warehouseId,
+        [FromQuery] int? warehouseId = null,
         CancellationToken cancellationToken = default)
     {
         var result = await warehouseService.GetZonesAsync(warehouseId, cancellationToken);
@@ -77,7 +77,7 @@ public class WarehouseController(IWarehouseService warehouseService, AppDbContex
     [HasPermission("location:view")]
     [HttpGet("locations")]
     public async Task<ActionResult<Result<IReadOnlyList<LocationResponse>>>> GetLocations(
-        [FromQuery] int warehouseId,
+        [FromQuery] int? warehouseId = null,
         [FromQuery] int? zoneId = null,
         [FromQuery] bool? isPickable = null,
         CancellationToken cancellationToken = default)

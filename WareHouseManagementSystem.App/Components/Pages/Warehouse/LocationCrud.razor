@@ -193,11 +193,14 @@
 
     protected override async Task OnParametersSetAsync()
     {
-        _loading = true;
         _error = null;
+        if (!MasterData.IsLoaded)
+        {
+            _loading = true;
+            await MasterData.EnsureLoadedAsync();
+        }
         try
         {
-            await MasterData.EnsureLoadedAsync();
             _item = MasterData.AllLocations.FirstOrDefault(l => l.Id == Id);
             if (_item is not null)
             {

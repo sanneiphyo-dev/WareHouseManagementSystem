@@ -505,14 +505,23 @@ else
 
     protected override async Task OnParametersSetAsync()
     {
-        _loading = true;
         _error = null;
         _activeTab = "overview";
         _skuPage = 1;
         _poPage = 1;
+        var masterTask = MasterData.IsLoaded ? Task.CompletedTask : MasterData.EnsureLoadedAsync();
+        var poTask = AuthSession.HasPermission("po:view")
+            ? WmsApi.GetPurchaseOrdersAsync(null)
+            : null;
+
+        if (!masterTask.IsCompleted)
+        {
+            _loading = true;
+        }
+
         try
         {
-            await MasterData.EnsureLoadedAsync();
+            await (poTask is null ? masterTask : Task.WhenAll(masterTask, poTask));
             _item = MasterData.Suppliers.FirstOrDefault(s => s.Id == Id);
             if (_item is not null)
             {
@@ -526,9 +535,9 @@ else
                     IsActive = _item.IsActive
                 };
 
-                if (AuthSession.HasPermission("po:view"))
+                if (poTask is not null)
                 {
-                    var poRes = await WmsApi.GetPurchaseOrdersAsync(null);
+                    var poRes = await poTask;
                     _supplierPos = poRes.IsSuccess && poRes.Data is not null
                         ? poRes.Data.Items.Where(po => po.SupplierId == Id).OrderByDescending(po => po.CreatedAt).ToList()
                         : [];

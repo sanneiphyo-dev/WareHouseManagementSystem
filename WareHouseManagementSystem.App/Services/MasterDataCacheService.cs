@@ -27,45 +27,72 @@ public class MasterDataCacheService(
 
     public bool IsLoaded { get; private set; }
 
+    private Task? _inFlightEnsureTask;
+
     public async Task EnsureLoadedAsync(bool forceRefresh = false, CancellationToken ct = default)
     {
         if (IsLoaded && !forceRefresh) return;
         if (!authSession.IsAuthenticated) return;
 
+        Task sharedTask;
         await _lock.WaitAsync(ct);
         try
         {
             if (IsLoaded && !forceRefresh) return;
 
-            var tasks = new List<Task<bool>>();
-
-            if (authSession.HasPermission("warehouse:view"))
+            if (forceRefresh)
             {
-                tasks.Add(LoadWarehousesAndTopologyAsync(ct));
-            }
-            if (authSession.HasPermission("product:view"))
-            {
-                tasks.Add(LoadCatalogAsync(ct));
-            }
-            if (authSession.HasPermission("supplier:view"))
-            {
-                tasks.Add(LoadSuppliersAsync(ct));
-            }
-            if (authSession.HasPermission("customer:view"))
-            {
-                tasks.Add(LoadCustomersAsync(ct));
-            }
-            if (authSession.HasPermission("role:view"))
-            {
-                tasks.Add(LoadRbacAsync(ct));
+                api.InvalidateReadCache();
             }
 
-            var results = await Task.WhenAll(tasks);
-            IsLoaded = results.All(succeeded => succeeded);
+            if (_inFlightEnsureTask is null || _inFlightEnsureTask.IsCompleted || forceRefresh)
+            {
+                _inFlightEnsureTask = LoadAllSectionsAsync();
+            }
+
+            sharedTask = _inFlightEnsureTask;
         }
         finally
         {
             _lock.Release();
+        }
+
+        await sharedTask.WaitAsync(ct);
+    }
+
+    private async Task LoadAllSectionsAsync()
+    {
+        try
+        {
+            var tasks = new List<Task<bool>>();
+
+            if (authSession.HasPermission("warehouse:view"))
+            {
+                tasks.Add(LoadWarehousesAndTopologyAsync(CancellationToken.None));
+            }
+            if (authSession.HasPermission("product:view"))
+            {
+                tasks.Add(LoadCatalogAsync(CancellationToken.None));
+            }
+            if (authSession.HasPermission("supplier:view"))
+            {
+                tasks.Add(LoadSuppliersAsync(CancellationToken.None));
+            }
+            if (authSession.HasPermission("customer:view"))
+            {
+                tasks.Add(LoadCustomersAsync(CancellationToken.None));
+            }
+            if (authSession.HasPermission("role:view"))
+            {
+                tasks.Add(LoadRbacAsync(CancellationToken.None));
+            }
+
+            var results = await Task.WhenAll(tasks);
+            IsLoaded = results.Length == 0 || results.Any(succeeded => succeeded);
+        }
+        finally
+        {
+            _inFlightEnsureTask = null;
         }
     }
 
@@ -109,54 +136,43 @@ public class MasterDataCacheService(
         Roles = [];
         Permissions = [];
         IsLoaded = false;
+        _inFlightEnsureTask = null;
+        api.InvalidateReadCache();
     }
 
     private async Task<bool> LoadWarehousesAndTopologyAsync(CancellationToken ct)
     {
-        var whRes = await api.GetWarehousesAsync(null, ct);
+        var canViewLocations = authSession.HasPermission("location:view");
+        var whTask = api.GetWarehousesAsync(null, ct);
+        var zTask = api.GetZonesAsync(null, ct);
+        var lTask = canViewLocations
+            ? api.GetLocationsAsync(null, null, ct)
+            : Task.FromResult<WareHouseManagementSystem.Database.Shared.Result<IReadOnlyList<LocationResponse>>>(null!);
+
+        await Task.WhenAll(whTask, zTask, lTask);
+
+        var whRes = whTask.Result;
         if (!whRes.IsSuccess || whRes.Data is null) return false;
 
         Warehouses = whRes.Data;
-        var zoneMap = new Dictionary<int, IReadOnlyList<ZoneResponse>>();
-        var locMap = new Dictionary<int, IReadOnlyList<LocationResponse>>();
 
-        var canViewLocations = authSession.HasPermission("location:view");
-        var perWhTasks = Warehouses.Select(async wh =>
+        var zoneMap = zTask.Result.IsSuccess && zTask.Result.Data is not null
+            ? zTask.Result.Data.GroupBy(z => z.WarehouseId).ToDictionary(g => g.Key, g => (IReadOnlyList<ZoneResponse>)g.ToList())
+            : new Dictionary<int, IReadOnlyList<ZoneResponse>>();
+
+        var locMap = lTask.Result is { IsSuccess: true, Data: not null }
+            ? lTask.Result.Data.GroupBy(l => l.WarehouseId).ToDictionary(g => g.Key, g => (IReadOnlyList<LocationResponse>)g.ToList())
+            : new Dictionary<int, IReadOnlyList<LocationResponse>>();
+
+        foreach (var wh in Warehouses)
         {
-            var zTask = api.GetZonesAsync(wh.Id, ct);
-            var lTask = canViewLocations ? api.GetLocationsAsync(wh.Id, null, ct) : Task.FromResult<WareHouseManagementSystem.Database.Shared.Result<IReadOnlyList<LocationResponse>>>(null!);
-            await Task.WhenAll(zTask, lTask);
-            return (wh.Id, zTask.Result, canViewLocations ? lTask.Result : null);
-        });
-
-        var allSucceeded = true;
-        foreach (var (whId, zRes, lRes) in await Task.WhenAll(perWhTasks))
-        {
-            if (zRes.IsSuccess && zRes.Data is not null)
-            {
-                zoneMap[whId] = zRes.Data;
-            }
-            else
-            {
-                allSucceeded = false;
-            }
-
-            if (lRes is not null)
-            {
-                if (lRes.IsSuccess && lRes.Data is not null)
-                {
-                    locMap[whId] = lRes.Data;
-                }
-                else
-                {
-                    allSucceeded = false;
-                }
-            }
+            zoneMap.TryAdd(wh.Id, []);
+            locMap.TryAdd(wh.Id, []);
         }
 
         ZonesByWarehouse = zoneMap;
         LocationsByWarehouse = locMap;
-        return allSucceeded;
+        return zTask.Result.IsSuccess && (!canViewLocations || (lTask.Result?.IsSuccess ?? false));
     }
 
     private async Task<bool> LoadCatalogAsync(CancellationToken ct)

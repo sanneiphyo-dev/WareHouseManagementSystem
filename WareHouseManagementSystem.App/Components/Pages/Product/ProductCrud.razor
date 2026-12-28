@@ -675,11 +675,14 @@ else
 
     protected override async Task OnParametersSetAsync()
     {
-        _loading = true;
         _error = null;
+        if (!MasterData.IsLoaded)
+        {
+            _loading = true;
+            await MasterData.EnsureLoadedAsync();
+        }
         try
         {
-            await MasterData.EnsureLoadedAsync();
             _item = MasterData.Products.FirstOrDefault(p => p.Id == Id);
 
             if (_item is not null)
@@ -698,6 +701,7 @@ else
                     IsActive = _item.IsActive
                 };
 
+                _loading = false;
                 await LoadTelemetryAsync();
             }
         }
@@ -706,25 +710,41 @@ else
 
     private async Task LoadTelemetryAsync()
     {
-        if (AuthSession.HasPermission("inventory:view"))
+        var balTask = AuthSession.HasPermission("inventory:view")
+            ? WmsApi.GetBalancesAsync(null, 200)
+            : null;
+        var movTask = AuthSession.HasPermission("inventory:ledger")
+            ? WmsApi.GetRecentMovementsAsync(null, 100)
+            : null;
+        var poTask = AuthSession.HasPermission("po:view")
+            ? WmsApi.GetPurchaseOrdersAsync(null)
+            : null;
+
+        var tasks = new List<Task>(3);
+        if (balTask is not null) tasks.Add(balTask);
+        if (movTask is not null) tasks.Add(movTask);
+        if (poTask is not null) tasks.Add(poTask);
+        if (tasks.Count > 0) await Task.WhenAll(tasks);
+
+        if (balTask is not null)
         {
-            var balRes = await WmsApi.GetBalancesAsync(null, 200);
+            var balRes = await balTask;
             _balances = balRes.IsSuccess && balRes.Data is not null
                 ? balRes.Data.Items.Where(b => b.ProductId == Id).ToList()
                 : [];
         }
 
-        if (AuthSession.HasPermission("inventory:ledger"))
+        if (movTask is not null)
         {
-            var movRes = await WmsApi.GetRecentMovementsAsync(null, 100);
+            var movRes = await movTask;
             _movements = movRes.IsSuccess && movRes.Data is not null
                 ? movRes.Data.Items.Where(m => m.ProductId == Id).ToList()
                 : [];
         }
 
-        if (AuthSession.HasPermission("po:view"))
+        if (poTask is not null)
         {
-            var poRes = await WmsApi.GetPurchaseOrdersAsync(null);
+            var poRes = await poTask;
             _productOrders = poRes.IsSuccess && poRes.Data is not null
                 ? poRes.Data.Items.Where(po => po.Items.Any(i => i.ProductId == Id)).ToList()
                 : [];

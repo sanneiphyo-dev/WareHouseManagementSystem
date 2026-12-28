@@ -221,24 +221,24 @@
     private List<InventoryBatchResponse> PagedBatches => _batches.Skip((SafeBatchPage - 1) * PageSize).Take(PageSize).ToList();
     private List<InventorySerialResponse> PagedSerials => _serials.Skip((SafeSerialPage - 1) * PageSize).Take(PageSize).ToList();
 
-    protected override async Task OnInitializedAsync()
-    {
-        await MasterData.EnsureLoadedAsync();
-        await LoadAsync();
-    }
+    protected override async Task OnInitializedAsync() => await LoadAsync();
 
     private void SelectTab(string tab) => _tab = tab;
 
     private async Task LoadAsync()
     {
-        _loading = true;
         _movPage = 1;
         _batchPage = 1;
         _serialPage = 1;
+        var masterTask = MasterData.IsLoaded ? Task.CompletedTask : MasterData.EnsureLoadedAsync();
         var movTask = WmsApi.GetRecentMovementsAsync(SidebarState.SelectedWarehouseId, 100, string.IsNullOrWhiteSpace(_movementType) ? null : _movementType);
         var batTask = WmsApi.GetExpiringBatchesAsync(DateOnly.FromDateTime(DateTime.UtcNow.AddDays(365)));
         var serTask = WmsApi.GetSerialsAsync(SidebarState.SelectedWarehouseId);
-        await Task.WhenAll(movTask, batTask, serTask);
+        if (!masterTask.IsCompleted || !movTask.IsCompleted || !batTask.IsCompleted || !serTask.IsCompleted)
+        {
+            _loading = true;
+        }
+        await Task.WhenAll(masterTask, movTask, batTask, serTask);
 
         if (movTask.Result.IsSuccess && movTask.Result.Data is not null) _movements = movTask.Result.Data.Items;
         if (batTask.Result.IsSuccess && batTask.Result.Data is not null) _batches = batTask.Result.Data;

@@ -210,12 +210,18 @@
             return;
         }
 
-        _loading = true;
         _error = null;
+        var masterTask = MasterData.IsLoaded ? Task.CompletedTask : MasterData.EnsureLoadedAsync();
+        var usersTask = WmsApi.GetUsersAsync(1, 200);
+        if (!masterTask.IsCompleted || !usersTask.IsCompleted)
+        {
+            _loading = true;
+        }
+
         try
         {
-            await MasterData.EnsureLoadedAsync();
-            var res = await WmsApi.GetUsersAsync(1, 200);
+            await Task.WhenAll(masterTask, usersTask);
+            var res = await usersTask;
             _user = res.Data?.Items.FirstOrDefault(u => u.Id == Id);
             if (IsSelf && Mode == "edit")
             {

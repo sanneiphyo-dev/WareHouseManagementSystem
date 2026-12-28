@@ -375,9 +375,19 @@
 
     protected override void OnInitialized() => SidebarState.OnChange += HandleSidebarChanged;
 
+    protected override async Task OnInitializedAsync()
+    {
+        if (AuthSession.IsAuthenticated)
+        {
+            _selectedWarehouseId = SidebarState.SelectedWarehouseId;
+            await LoadDashboardAsync();
+        }
+    }
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return;
+        if (AuthSession.IsAuthenticated) return;
         if (!await AuthSession.TryRestoreAsync()) return;
 
         _selectedWarehouseId = SidebarState.SelectedWarehouseId;
@@ -398,11 +408,43 @@
 
     private async Task LoadDashboardAsync()
     {
-        _isLoading = true;
         _errorMessage = null;
         try
         {
-            await MasterData.EnsureLoadedAsync();
+            var canViewInv = AuthSession.HasPermission("inventory:view");
+            var canViewPo = AuthSession.HasPermission("po:view");
+            var canViewLedger = AuthSession.HasPermission("inventory:ledger");
+
+            var masterTask = MasterData.IsLoaded ? Task.CompletedTask : MasterData.EnsureLoadedAsync();
+            var balTask = canViewInv
+                ? WmsApi.GetBalancesAsync(_selectedWarehouseId, 100)
+                : null;
+            var batchTask = canViewInv
+                ? WmsApi.GetExpiringBatchesAsync(DateOnly.FromDateTime(DateTime.UtcNow.AddDays(30)))
+                : null;
+            var poTask = canViewPo
+                ? WmsApi.GetPurchaseOrdersAsync(_selectedWarehouseId, (int)EnumPurchaseOrderStatus.Approved)
+                : null;
+            var moveTask = canViewLedger
+                ? WmsApi.GetRecentMovementsAsync(_selectedWarehouseId, 100)
+                : null;
+
+            if (!masterTask.IsCompleted ||
+                balTask is { IsCompleted: false } ||
+                batchTask is { IsCompleted: false } ||
+                poTask is { IsCompleted: false } ||
+                moveTask is { IsCompleted: false })
+            {
+                _isLoading = true;
+            }
+
+            var tasks = new List<Task> { masterTask };
+            if (balTask is not null) tasks.Add(balTask);
+            if (batchTask is not null) tasks.Add(batchTask);
+            if (poTask is not null) tasks.Add(poTask);
+            if (moveTask is not null) tasks.Add(moveTask);
+            await Task.WhenAll(tasks);
+
             _warehouses = MasterData.Warehouses;
 
             var targetWarehouses = _selectedWarehouseId.HasValue
@@ -416,9 +458,9 @@
             _productNames = products.ToDictionary(p => p.Id, p => p.Name);
             _supplierCount = MasterData.Suppliers.Count;
 
-            if (AuthSession.HasPermission("inventory:view"))
+            if (balTask is not null)
             {
-                var balResult = await WmsApi.GetBalancesAsync(_selectedWarehouseId, 100);
+                var balResult = await balTask;
                 if (balResult.IsSuccess && balResult.Data is not null)
                 {
                     var balances = balResult.Data.Items;
@@ -434,20 +476,23 @@
                         .Select(p => new LowStockAlertItem(p.Name, qtyByProduct.GetValueOrDefault(p.Id, 0m), p.ReorderLevel))
                         .ToList();
                 }
+            }
 
-                var batchResult = await WmsApi.GetExpiringBatchesAsync(DateOnly.FromDateTime(DateTime.UtcNow.AddDays(30)));
+            if (batchTask is not null)
+            {
+                var batchResult = await batchTask;
                 if (batchResult.IsSuccess && batchResult.Data is not null) _expiringBatches = batchResult.Data;
             }
 
-            if (AuthSession.HasPermission("po:view"))
+            if (poTask is not null)
             {
-                var poResult = await WmsApi.GetPurchaseOrdersAsync(_selectedWarehouseId, (int)EnumPurchaseOrderStatus.Approved);
+                var poResult = await poTask;
                 if (poResult.IsSuccess && poResult.Data is not null) _approvedPoCount = poResult.Data.TotalCount;
             }
 
-            if (AuthSession.HasPermission("inventory:ledger"))
+            if (moveTask is not null)
             {
-                var moveResult = await WmsApi.GetRecentMovementsAsync(_selectedWarehouseId, 100);
+                var moveResult = await moveTask;
                 if (moveResult.IsSuccess && moveResult.Data is not null)
                 {
                     _allMovements = moveResult.Data.Items;

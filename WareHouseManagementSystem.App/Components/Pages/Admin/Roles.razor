@@ -185,6 +185,14 @@
 
     private async Task LoadDataAsync()
     {
+        if (MasterData.IsLoaded && MasterData.Roles.Count > 0)
+        {
+            _roles = MasterData.Roles.ToList();
+            _page = Math.Clamp(_page, 1, TotalPages);
+            _loading = false;
+            return;
+        }
+
         _loading = true;
         try
         {

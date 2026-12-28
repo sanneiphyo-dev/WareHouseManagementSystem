@@ -557,14 +557,23 @@ else
 
     protected override async Task OnParametersSetAsync()
     {
-        _loading = true;
         _error = null;
         _activeTab = "overview";
         _prodPage = 1;
         _subPage = 1;
+        var masterTask = MasterData.IsLoaded ? Task.CompletedTask : MasterData.EnsureLoadedAsync();
+        var movTask = AuthSession.HasPermission("inventory:ledger")
+            ? WmsApi.GetRecentMovementsAsync(null, 100)
+            : null;
+
+        if (!masterTask.IsCompleted)
+        {
+            _loading = true;
+        }
+
         try
         {
-            await MasterData.EnsureLoadedAsync();
+            await (movTask is null ? masterTask : Task.WhenAll(masterTask, movTask));
             _item = MasterData.Categories.FirstOrDefault(c => c.Id == Id);
             if (_item is not null)
             {
@@ -579,9 +588,9 @@ else
                     .Select(p => p.Id)
                     .ToHashSet();
 
-                if (AuthSession.HasPermission("inventory:ledger") && catProductIds.Count > 0)
+                if (movTask is not null && catProductIds.Count > 0)
                 {
-                    var movRes = await WmsApi.GetRecentMovementsAsync(null, 100);
+                    var movRes = await movTask;
                     _movements = movRes.IsSuccess && movRes.Data is not null
                         ? movRes.Data.Items.Where(m => catProductIds.Contains(m.ProductId)).ToList()
                         : [];

@@ -134,18 +134,21 @@
     private int SafePage => Math.Clamp(_page, 1, TotalPages);
     private List<GoodsReceiptResponse> PagedGrns => _grns.Skip((SafePage - 1) * PageSize).Take(PageSize).ToList();
 
-    protected override async Task OnInitializedAsync()
-    {
-        await MasterData.EnsureLoadedAsync();
-        await LoadAsync();
-    }
+    protected override async Task OnInitializedAsync() => await LoadAsync();
 
     private async Task LoadAsync()
     {
-        _loading = true;
         _page = 1;
         int? status = int.TryParse(_statusFilter, out var s) ? s : null;
-        var res = await WmsApi.GetGoodsReceiptsAsync(SidebarState.SelectedWarehouseId, status);
+        var masterTask = MasterData.IsLoaded ? Task.CompletedTask : MasterData.EnsureLoadedAsync();
+        var grnTask = WmsApi.GetGoodsReceiptsAsync(SidebarState.SelectedWarehouseId, status);
+        if (!masterTask.IsCompleted || !grnTask.IsCompleted)
+        {
+            _loading = true;
+        }
+
+        await Task.WhenAll(masterTask, grnTask);
+        var res = await grnTask;
         if (res.IsSuccess && res.Data is not null) _grns = res.Data.Items;
         _loading = false;
     }

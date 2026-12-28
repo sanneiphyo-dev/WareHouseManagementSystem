@@ -243,11 +243,17 @@
 
     protected override async Task OnParametersSetAsync()
     {
-        _loading = true;
         _error = null;
+        var masterTask = MasterData.IsLoaded ? Task.CompletedTask : MasterData.EnsureLoadedAsync();
+        var permTask = WmsApi.GetRolePermissionsAsync(Id);
+        if (!masterTask.IsCompleted || !permTask.IsCompleted)
+        {
+            _loading = true;
+        }
+
         try
         {
-            await MasterData.EnsureLoadedAsync();
+            await Task.WhenAll(masterTask, permTask);
             _role = MasterData.Roles.FirstOrDefault(r => r.Id == Id);
             _moduleRows = RolePermissionHelper.BuildModuleRows(MasterData.Permissions);
 
@@ -259,7 +265,7 @@
                     Description = _role.Description
                 };
 
-                var permRes = await WmsApi.GetRolePermissionsAsync(Id);
+                var permRes = await permTask;
                 _selectedPermissionIds = permRes.IsSuccess && permRes.Data is not null
                     ? permRes.Data.ToHashSet()
                     : [];

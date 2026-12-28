@@ -181,18 +181,21 @@
     private int SafePage => Math.Clamp(_page, 1, TotalPages);
     private List<PurchaseOrderResponse> PagedOrders => _orders.Skip((SafePage - 1) * PageSize).Take(PageSize).ToList();
 
-    protected override async Task OnInitializedAsync()
-    {
-        await MasterData.EnsureLoadedAsync();
-        await LoadAsync();
-    }
+    protected override async Task OnInitializedAsync() => await LoadAsync();
 
     private async Task LoadAsync()
     {
-        _loading = true;
         _page = 1;
         int? status = int.TryParse(_statusFilter, out var s) ? s : null;
-        var res = await WmsApi.GetPurchaseOrdersAsync(SidebarState.SelectedWarehouseId, status);
+        var masterTask = MasterData.IsLoaded ? Task.CompletedTask : MasterData.EnsureLoadedAsync();
+        var poTask = WmsApi.GetPurchaseOrdersAsync(SidebarState.SelectedWarehouseId, status);
+        if (!masterTask.IsCompleted || !poTask.IsCompleted)
+        {
+            _loading = true;
+        }
+
+        await Task.WhenAll(masterTask, poTask);
+        var res = await poTask;
         if (res.IsSuccess && res.Data is not null) _orders = res.Data.Items;
         _loading = false;
     }

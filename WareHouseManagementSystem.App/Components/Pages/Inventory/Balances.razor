@@ -326,8 +326,20 @@
 
     private async Task LoadAsync(bool forceRefresh)
     {
-        _loading = true;
-        await MasterData.EnsureLoadedAsync(forceRefresh);
+        if (forceRefresh)
+        {
+            WmsApi.InvalidateReadCache();
+        }
+
+        var masterTask = (!forceRefresh && MasterData.IsLoaded) ? Task.CompletedTask : MasterData.EnsureLoadedAsync(forceRefresh);
+        var balTask = WmsApi.GetBalancesAsync(SidebarState.SelectedWarehouseId, 200);
+        if (!masterTask.IsCompleted || !balTask.IsCompleted)
+        {
+            _loading = true;
+        }
+
+        await Task.WhenAll(masterTask, balTask);
+
         _warehouses = MasterData.Warehouses;
         _categories = MasterData.Categories;
         var catMap = _categories.ToDictionary(c => c.Id, c => c.Name);
@@ -335,7 +347,7 @@
         var prodMap = MasterData.Products.ToDictionary(p => p.Id);
         var locMap = MasterData.AllLocations.ToDictionary(l => l.Id, l => l.Code);
 
-        var balRes = await WmsApi.GetBalancesAsync(SidebarState.SelectedWarehouseId, 200);
+        var balRes = await balTask;
         if (balRes.IsSuccess && balRes.Data is not null)
         {
             _rows = balRes.Data.Items.Select(b =>

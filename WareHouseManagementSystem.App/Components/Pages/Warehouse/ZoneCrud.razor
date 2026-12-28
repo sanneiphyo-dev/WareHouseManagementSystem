@@ -567,14 +567,17 @@ else
 
     protected override async Task OnParametersSetAsync()
     {
-        _loading = true;
         _error = null;
         _activeTab = "overview";
         _binPage = 1;
         _invPage = 1;
+        if (!MasterData.IsLoaded)
+        {
+            _loading = true;
+            await MasterData.EnsureLoadedAsync();
+        }
         try
         {
-            await MasterData.EnsureLoadedAsync();
             _item = MasterData.AllZones.FirstOrDefault(z => z.Id == Id);
             if (_item is not null)
             {
@@ -591,29 +594,54 @@ else
                     .Select(l => l.Id)
                     .ToHashSet();
 
-                if (AuthSession.HasPermission("inventory:view") && zoneBinIds.Count > 0)
+                if (zoneBinIds.Count > 0)
                 {
-                    var balRes = await WmsApi.GetBalancesAsync(_item.WarehouseId, 200);
-                    _balances = balRes.IsSuccess && balRes.Data is not null
-                        ? balRes.Data.Items.Where(b => zoneBinIds.Contains(b.LocationId)).ToList()
-                        : [];
+                    var balTask = AuthSession.HasPermission("inventory:view")
+                        ? WmsApi.GetBalancesAsync(_item.WarehouseId, 200)
+                        : null;
+                    var movTask = AuthSession.HasPermission("inventory:ledger")
+                        ? WmsApi.GetRecentMovementsAsync(_item.WarehouseId, 100)
+                        : null;
+
+                    if ((balTask is null || balTask.IsCompleted) && (movTask is null || movTask.IsCompleted))
+                    {
+                        _loading = false;
+                    }
+
+                    var pending = new List<Task>(2);
+                    if (balTask is not null) pending.Add(balTask);
+                    if (movTask is not null) pending.Add(movTask);
+                    if (pending.Count > 0) await Task.WhenAll(pending);
+
+                    if (balTask is not null)
+                    {
+                        var balRes = await balTask;
+                        _balances = balRes.IsSuccess && balRes.Data is not null
+                            ? balRes.Data.Items.Where(b => zoneBinIds.Contains(b.LocationId)).ToList()
+                            : [];
+                    }
+                    else
+                    {
+                        _balances = [];
+                    }
+
+                    if (movTask is not null)
+                    {
+                        var movRes = await movTask;
+                        _movements = movRes.IsSuccess && movRes.Data is not null
+                            ? movRes.Data.Items.Where(m =>
+                                (m.FromLocationId.HasValue && zoneBinIds.Contains(m.FromLocationId.Value)) ||
+                                (m.ToLocationId.HasValue && zoneBinIds.Contains(m.ToLocationId.Value))).ToList()
+                            : [];
+                    }
+                    else
+                    {
+                        _movements = [];
+                    }
                 }
                 else
                 {
                     _balances = [];
-                }
-
-                if (AuthSession.HasPermission("inventory:ledger") && zoneBinIds.Count > 0)
-                {
-                    var movRes = await WmsApi.GetRecentMovementsAsync(_item.WarehouseId, 100);
-                    _movements = movRes.IsSuccess && movRes.Data is not null
-                        ? movRes.Data.Items.Where(m =>
-                            (m.FromLocationId.HasValue && zoneBinIds.Contains(m.FromLocationId.Value)) ||
-                            (m.ToLocationId.HasValue && zoneBinIds.Contains(m.ToLocationId.Value))).ToList()
-                        : [];
-                }
-                else
-                {
                     _movements = [];
                 }
             }

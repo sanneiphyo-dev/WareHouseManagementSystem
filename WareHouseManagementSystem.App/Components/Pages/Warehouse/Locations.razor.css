@@ -1,0 +1,126 @@
+.kc-floor-canvas {
+    background-color: #f8fafc;
+    background-image:
+        linear-gradient(to right, rgba(148, 163, 184, 0.14) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.14) 1px, transparent 1px);
+    background-size: 24px 24px;
+}
+
+.dark .kc-floor-canvas {
+    background-color: #0d111a;
+    background-image:
+        linear-gradient(to right, rgba(51, 65, 85, 0.25) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(51, 65, 85, 0.25) 1px, transparent 1px);
+}
+
+.kc-live-dot {
+    animation: kc-dot-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+.kc-route-dash {
+    stroke-dasharray: 5 5;
+    animation: kc-dash-flow 1.8s linear infinite;
+}
+
+.kc-agv-glide-1 {
+    animation: kc-agv-patrol-1 6.5s ease-in-out infinite;
+}
+
+.kc-agv-glide-2 {
+    animation: kc-agv-patrol-2 7.5s ease-in-out infinite;
+}
+
+.kc-bin-selected-halo {
+    box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.22), 0 0 0 8px rgba(251, 146, 60, 0.14);
+    animation: kc-halo-pulse 2.2s ease-in-out infinite;
+}
+
+.kc-target-beacon {
+    animation: kc-beacon-ping 2.2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+.kc-bin-tile {
+    transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1), border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.kc-bin-tile:hover {
+    transform: translateY(-1px);
+}
+
+.kc-map-paused .kc-live-dot,
+.kc-map-paused .kc-route-dash,
+.kc-map-paused .kc-agv-glide-1,
+.kc-map-paused .kc-agv-glide-2,
+.kc-map-paused .kc-bin-selected-halo,
+.kc-map-paused .kc-target-beacon {
+    animation-play-state: paused !important;
+}
+
+@keyframes kc-dot-pulse {
+    0%, 100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    50% {
+        opacity: 0.45;
+        transform: scale(0.88);
+    }
+}
+
+@keyframes kc-dash-flow {
+    from {
+        stroke-dashoffset: 20;
+    }
+    to {
+        stroke-dashoffset: 0;
+    }
+}
+
+@keyframes kc-agv-patrol-1 {
+    0%, 100% {
+        transform: translateX(0px);
+    }
+    50% {
+        transform: translateX(26px);
+    }
+}
+
+@keyframes kc-agv-patrol-2 {
+    0%, 100% {
+        transform: translateX(0px);
+    }
+    50% {
+        transform: translateX(-22px);
+    }
+}
+
+@keyframes kc-halo-pulse {
+    0%, 100% {
+        box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.24), 0 0 0 8px rgba(251, 146, 60, 0.14);
+    }
+    50% {
+        box-shadow: 0 0 0 4px rgba(234, 88, 12, 0.34), 0 0 0 12px rgba(251, 146, 60, 0.04);
+    }
+}
+
+@keyframes kc-beacon-ping {
+    0% {
+        transform: scale(0.85);
+        opacity: 0.75;
+    }
+    75%, 100% {
+        transform: scale(1.65);
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .kc-live-dot,
+    .kc-route-dash,
+    .kc-agv-glide-1,
+    .kc-agv-glide-2,
+    .kc-bin-selected-halo,
+    .kc-target-beacon {
+        animation: none !important;
+    }
+}

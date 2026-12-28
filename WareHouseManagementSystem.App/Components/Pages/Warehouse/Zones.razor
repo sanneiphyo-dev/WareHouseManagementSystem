@@ -237,6 +237,17 @@
 
     private async Task LoadAllAsync(bool forceRefresh = true)
     {
+        if (!forceRefresh && MasterData.IsLoaded)
+        {
+            _warehouses = MasterData.Warehouses;
+            _zones = MasterData.AllZones.ToList();
+            _locationCountsByZone = MasterData.AllLocations
+                .GroupBy(l => l.ZoneId)
+                .ToDictionary(g => g.Key, g => g.Count());
+            _loading = false;
+            return;
+        }
+
         _loading = true;
         await MasterData.EnsureLoadedAsync(forceRefresh);
         _warehouses = MasterData.Warehouses;

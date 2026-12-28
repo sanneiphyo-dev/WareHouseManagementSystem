@@ -356,12 +356,21 @@ else
 
     protected override async Task OnParametersSetAsync()
     {
-        _loading = true;
         _error = null;
         _activeTab = "overview";
+        var masterTask = MasterData.IsLoaded ? Task.CompletedTask : MasterData.EnsureLoadedAsync();
+        var movTask = AuthSession.HasPermission("inventory:ledger")
+            ? WmsApi.GetRecentMovementsAsync(null, 50, "OUT")
+            : null;
+
+        if (!masterTask.IsCompleted)
+        {
+            _loading = true;
+        }
+
         try
         {
-            await MasterData.EnsureLoadedAsync();
+            await (movTask is null ? masterTask : Task.WhenAll(masterTask, movTask));
             _item = MasterData.Customers.FirstOrDefault(c => c.Id == Id);
             if (_item is not null)
             {
@@ -375,9 +384,9 @@ else
                     IsActive = _item.IsActive
                 };
 
-                if (AuthSession.HasPermission("inventory:ledger"))
+                if (movTask is not null)
                 {
-                    var movRes = await WmsApi.GetRecentMovementsAsync(null, 50, "OUT");
+                    var movRes = await movTask;
                     _outboundMovements = movRes.IsSuccess && movRes.Data is not null
                         ? movRes.Data.Items
                         : [];

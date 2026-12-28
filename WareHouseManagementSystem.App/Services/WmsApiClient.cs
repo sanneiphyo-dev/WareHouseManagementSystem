@@ -76,8 +76,8 @@ public class WmsApiClient(
     public Task<Result<bool>> DeleteWarehouseAsync(int id, CancellationToken ct = default)
         => DeleteAsync<bool>($"api/warehouses/{id}", ct);
 
-    public Task<Result<IReadOnlyList<ZoneResponse>>> GetZonesAsync(int warehouseId, CancellationToken ct = default)
-        => GetAsync<IReadOnlyList<ZoneResponse>>($"api/zones?warehouseId={warehouseId}", ct);
+    public Task<Result<IReadOnlyList<ZoneResponse>>> GetZonesAsync(int? warehouseId = null, CancellationToken ct = default)
+        => GetAsync<IReadOnlyList<ZoneResponse>>(warehouseId is > 0 ? $"api/zones?warehouseId={warehouseId}" : "api/zones", ct);
 
     public Task<Result<ZoneResponse>> CreateZoneAsync(CreateZoneRequest request, CancellationToken ct = default)
         => PostAsync<CreateZoneRequest, ZoneResponse>("api/zones", request, ct);
@@ -88,8 +88,14 @@ public class WmsApiClient(
     public Task<Result<bool>> DeleteZoneAsync(int id, CancellationToken ct = default)
         => DeleteAsync<bool>($"api/zones/{id}", ct);
 
-    public Task<Result<IReadOnlyList<LocationResponse>>> GetLocationsAsync(int warehouseId, int? zoneId = null, CancellationToken ct = default)
-        => GetAsync<IReadOnlyList<LocationResponse>>(zoneId.HasValue ? $"api/locations?warehouseId={warehouseId}&zoneId={zoneId.Value}" : $"api/locations?warehouseId={warehouseId}", ct);
+    public Task<Result<IReadOnlyList<LocationResponse>>> GetLocationsAsync(int? warehouseId = null, int? zoneId = null, CancellationToken ct = default)
+    {
+        var qs = new List<string>();
+        if (warehouseId is > 0) qs.Add($"warehouseId={warehouseId.Value}");
+        if (zoneId.HasValue) qs.Add($"zoneId={zoneId.Value}");
+        var url = qs.Count > 0 ? $"api/locations?{string.Join("&", qs)}" : "api/locations";
+        return GetAsync<IReadOnlyList<LocationResponse>>(url, ct);
+    }
 
     public Task<Result<LocationResponse>> CreateLocationAsync(CreateLocationRequest request, CancellationToken ct = default)
         => PostAsync<CreateLocationRequest, LocationResponse>("api/locations", request, ct);
@@ -239,20 +245,74 @@ public class WmsApiClient(
         return GetAsync<StockMovementPagedResponse>(url, ct);
     }
 
+    private static readonly TimeSpan ReadCacheTtl = TimeSpan.FromSeconds(20);
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTime ExpiresUtc, object Result)> _readCache = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, object> _inFlightGets = new();
+    private long _cacheEpoch;
+
+    public void InvalidateReadCache()
+    {
+        Interlocked.Increment(ref _cacheEpoch);
+        _readCache.Clear();
+    }
+
     private Task<Result<T>> GetAsync<T>(string url, CancellationToken ct)
-        => SendAsync<T>(HttpMethod.Get, url, null, ct);
+    {
+        if (url.Contains("health", StringComparison.OrdinalIgnoreCase))
+        {
+            return SendAsync<T>(HttpMethod.Get, url, null, ct);
+        }
+
+        if (_readCache.TryGetValue(url, out var cached) &&
+            cached.ExpiresUtc > DateTime.UtcNow &&
+            cached.Result is Result<T> typedCached)
+        {
+            return Task.FromResult(typedCached);
+        }
+
+        var inFlight = (Task<Result<T>>)_inFlightGets.GetOrAdd(
+            url,
+            key => FetchAndCacheGetAsync<T>(key));
+
+        return ct.CanBeCanceled ? inFlight.WaitAsync(ct) : inFlight;
+    }
+
+    private async Task<Result<T>> FetchAndCacheGetAsync<T>(string url)
+    {
+        var epoch = Interlocked.Read(ref _cacheEpoch);
+        try
+        {
+            var res = await SendAsync<T>(HttpMethod.Get, url, null, CancellationToken.None);
+            if (res.IsSuccess && Interlocked.Read(ref _cacheEpoch) == epoch)
+            {
+                _readCache[url] = (DateTime.UtcNow.Add(ReadCacheTtl), res);
+            }
+            return res;
+        }
+        finally
+        {
+            _inFlightGets.TryRemove(url, out _);
+        }
+    }
+
+    private async Task<Result<T>> MutateAndInvalidateAsync<T>(HttpMethod method, string url, HttpContent? content, CancellationToken ct)
+    {
+        var res = await SendAsync<T>(method, url, content, ct);
+        InvalidateReadCache();
+        return res;
+    }
 
     private Task<Result<TRes>> PostAsync<TReq, TRes>(string url, TReq body, CancellationToken ct)
-        => SendAsync<TRes>(HttpMethod.Post, url, JsonContent.Create(body), ct);
+        => MutateAndInvalidateAsync<TRes>(HttpMethod.Post, url, JsonContent.Create(body), ct);
 
     private Task<Result<TRes>> PutAsync<TReq, TRes>(string url, TReq body, CancellationToken ct)
-        => SendAsync<TRes>(HttpMethod.Put, url, JsonContent.Create(body), ct);
+        => MutateAndInvalidateAsync<TRes>(HttpMethod.Put, url, JsonContent.Create(body), ct);
 
     private Task<Result<T>> DeleteAsync<T>(string url, CancellationToken ct)
-        => SendAsync<T>(HttpMethod.Delete, url, null, ct);
+        => MutateAndInvalidateAsync<T>(HttpMethod.Delete, url, null, ct);
 
     private Task<Result<TRes>> PostEmptyAsync<TRes>(string url, CancellationToken ct)
-        => SendAsync<TRes>(HttpMethod.Post, url, null, ct);
+        => MutateAndInvalidateAsync<TRes>(HttpMethod.Post, url, null, ct);
 
     private async Task<Result<T>> SendAsync<T>(HttpMethod method, string url, HttpContent? content, CancellationToken ct)
     {

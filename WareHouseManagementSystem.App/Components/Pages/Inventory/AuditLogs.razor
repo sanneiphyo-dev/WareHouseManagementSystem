@@ -247,8 +247,12 @@
 
     private async Task LoadAsync()
     {
-        _loading = true;
-        var res = await WmsApi.GetRecentMovementsAsync(SidebarState.SelectedWarehouseId, 100);
+        var task = WmsApi.GetRecentMovementsAsync(SidebarState.SelectedWarehouseId, 100);
+        if (!task.IsCompleted)
+        {
+            _loading = true;
+        }
+        var res = await task;
         if (res.IsSuccess && res.Data is not null)
         {
             _logs = res.Data.Items;

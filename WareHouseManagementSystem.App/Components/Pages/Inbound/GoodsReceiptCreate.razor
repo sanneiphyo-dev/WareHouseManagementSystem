@@ -116,9 +116,11 @@
 
     protected override async Task OnInitializedAsync()
     {
-        await MasterData.EnsureLoadedAsync();
+        var masterTask = MasterData.IsLoaded ? Task.CompletedTask : MasterData.EnsureLoadedAsync();
+        var poTask = WmsApi.GetPurchaseOrdersAsync(null, (int)EnumPurchaseOrderStatus.Approved);
+        await Task.WhenAll(masterTask, poTask);
 
-        var poRes = await WmsApi.GetPurchaseOrdersAsync(null, (int)EnumPurchaseOrderStatus.Approved);
+        var poRes = await poTask;
         if (poRes.IsSuccess && poRes.Data is not null) _approvedPos = poRes.Data.Items;
     }
 

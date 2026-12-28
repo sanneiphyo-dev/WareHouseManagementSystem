@@ -193,11 +193,17 @@
 
     private async Task LoadDataAsync()
     {
-        _loading = true;
+        var masterTask = MasterData.IsLoaded ? Task.CompletedTask : MasterData.EnsureLoadedAsync();
+        var usersTask = WmsApi.GetUsersAsync(1, 200);
+        if (!masterTask.IsCompleted || !usersTask.IsCompleted)
+        {
+            _loading = true;
+        }
+
         try
         {
-            await MasterData.EnsureLoadedAsync();
-            var usersRes = await WmsApi.GetUsersAsync(1, 200);
+            await Task.WhenAll(masterTask, usersTask);
+            var usersRes = await usersTask;
             _users = usersRes.Data?.Items.ToList() ?? [];
             _page = Math.Clamp(_page, 1, TotalPages);
         }

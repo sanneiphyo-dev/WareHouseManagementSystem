@@ -135,14 +135,18 @@ public class WarehouseService(
     }
 
     public async Task<Result<IReadOnlyList<ZoneResponse>>> GetZonesAsync(
-        int warehouseId,
+        int? warehouseId = null,
         CancellationToken cancellationToken = default)
     {
         try
         {
-            var items = await db.TblZones
-                .AsNoTracking()
-                .Where(z => z.WarehouseId == warehouseId)
+            var query = db.TblZones.AsNoTracking();
+            if (warehouseId is > 0)
+            {
+                query = query.Where(z => z.WarehouseId == warehouseId.Value);
+            }
+
+            var items = await query
                 .OrderByDescending(z => z.Id)
                 .Select(z => new ZoneResponse
                 {
@@ -281,16 +285,19 @@ public class WarehouseService(
     }
 
     public async Task<Result<IReadOnlyList<LocationResponse>>> GetLocationsAsync(
-        int warehouseId,
-        int? zoneId,
-        bool? isPickable,
+        int? warehouseId = null,
+        int? zoneId = null,
+        bool? isPickable = null,
         CancellationToken cancellationToken = default)
     {
         try
         {
-            var query = db.TblLocations
-                .AsNoTracking()
-                .Where(l => l.WarehouseId == warehouseId);
+            var query = db.TblLocations.AsNoTracking();
+
+            if (warehouseId is > 0)
+            {
+                query = query.Where(l => l.WarehouseId == warehouseId.Value);
+            }
 
             if (zoneId.HasValue)
             {

@@ -175,6 +175,13 @@
 
     protected override async Task OnInitializedAsync()
     {
+        if (MasterData.IsLoaded)
+        {
+            _categories = MasterData.Categories;
+            _loading = false;
+            return;
+        }
+
         _loading = true;
         await MasterData.EnsureLoadedAsync();
         _categories = MasterData.Categories;

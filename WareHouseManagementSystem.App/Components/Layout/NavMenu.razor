@@ -295,6 +295,13 @@
         AuthSession.OnChange += HandleStateChanged;
         SidebarState.OnChange += HandleStateChanged;
         Nav.LocationChanged += OnLocationChanged;
+
+        if (AuthSession.IsAuthenticated && MasterData.IsLoaded)
+        {
+            _warehouses = MasterData.Warehouses;
+            _zonesCount = MasterData.AllZones.Count;
+            _warehousesLoaded = true;
+        }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

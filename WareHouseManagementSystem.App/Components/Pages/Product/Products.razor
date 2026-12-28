@@ -200,6 +200,15 @@
 
     protected override async Task OnInitializedAsync()
     {
+        if (MasterData.IsLoaded)
+        {
+            _products = MasterData.Products;
+            _categories = MasterData.Categories;
+            _uoms = MasterData.Uoms;
+            _loading = false;
+            return;
+        }
+
         _loading = true;
         await MasterData.EnsureLoadedAsync();
         _products = MasterData.Products;
