@@ -104,6 +104,21 @@ public class SupplierService(
                 return Result<SupplierResponse>.NotFound("Supplier not found.");
             }
 
+            if (!string.IsNullOrWhiteSpace(request.Code))
+            {
+                var code = request.Code.Trim().ToUpperInvariant();
+                if (!string.Equals(code, entity.Code, StringComparison.OrdinalIgnoreCase))
+                {
+                    var codeExists = await db.TblSuppliers.AsNoTracking().AnyAsync(s => s.Id != id && s.Code == code, cancellationToken);
+                    if (codeExists)
+                    {
+                        return Result<SupplierResponse>.Conflict("Supplier code already exists.");
+                    }
+
+                    entity.Code = code;
+                }
+            }
+
             entity.Name = request.Name.Trim();
             entity.Phone = request.Phone?.Trim();
             entity.Email = request.Email?.Trim();

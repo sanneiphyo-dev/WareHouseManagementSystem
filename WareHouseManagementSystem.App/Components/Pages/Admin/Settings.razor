@@ -17,7 +17,7 @@
 
         <button type="button"
                 disabled="@_checkingHealth"
-                class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] disabled:opacity-60 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
                 @onclick="RunHealthCheckAsync">
             <svg class="w-3.5 h-3.5 @(_checkingHealth ? "animate-spin" : "")" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
@@ -31,7 +31,7 @@
         {
             var active = _tab == tab.Item1;
             <button type="button"
-                    class="pb-3 border-b-2 transition-colors cursor-pointer @(active ? "border-indigo-600 text-slate-900 dark:text-slate-100 font-semibold" : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200")"
+                    class="pb-3 border-b-2 transition-colors cursor-pointer @(active ? "border-[#EA580C] text-slate-900 dark:text-slate-100 font-semibold" : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200")"
                     @onclick="() => _tab = tab.Item1">
                 @tab.Item2
             </button>
@@ -66,7 +66,7 @@
                 </div>
             </div>
             <div class="mt-5 flex justify-end">
-                <button type="button" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold cursor-pointer" @onclick='() => Toast.Show("General settings saved.")'>
+                <button type="button" class="px-4 py-2 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer" @onclick='() => Toast.Show("General settings saved.")'>
                     Save Settings
                 </button>
             </div>
@@ -159,12 +159,12 @@
                         <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Default display padding across data grids</p>
                         <div class="mt-2.5 grid grid-cols-2 rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden text-xs font-medium">
                             <button type="button"
-                                    class="py-2 px-3 flex items-center justify-center gap-1.5 cursor-pointer @(_density == "comfortable" ? "bg-indigo-50/70 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-r border-indigo-200 dark:border-indigo-500/30" : "bg-white dark:bg-[#0f1320] text-slate-600 dark:text-slate-400 border-r border-slate-200 dark:border-slate-700")"
+                                    class="py-2 px-3 flex items-center justify-center gap-1.5 cursor-pointer @(_density == "comfortable" ? "bg-orange-50/70 dark:bg-orange-500/15 text-[#C2410C] dark:text-orange-300 border-r border-orange-200 dark:border-orange-500/30" : "bg-white dark:bg-[#0f1320] text-slate-600 dark:text-slate-400 border-r border-slate-200 dark:border-slate-700")"
                                     @onclick='() => SetDensity("comfortable")'>
                                 <span>@(_density == "comfortable" ? "✓" : "") Comfortable</span>
                             </button>
                             <button type="button"
-                                    class="py-2 px-3 flex items-center justify-center gap-1.5 cursor-pointer @(_density == "compact" ? "bg-indigo-50/70 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300" : "bg-white dark:bg-[#0f1320] text-slate-600 dark:text-slate-400")"
+                                    class="py-2 px-3 flex items-center justify-center gap-1.5 cursor-pointer @(_density == "compact" ? "bg-orange-50/70 dark:bg-orange-500/15 text-[#C2410C] dark:text-orange-300" : "bg-white dark:bg-[#0f1320] text-slate-600 dark:text-slate-400")"
                                     @onclick='() => SetDensity("compact")'>
                                 <span>@(_density == "compact" ? "✓" : "") Compact</span>
                             </button>
@@ -176,7 +176,7 @@
                         <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Active interface visual presentation</p>
                         <div class="mt-2.5 grid grid-cols-3 gap-2.5 text-xs font-medium">
                             <button type="button"
-                                    class="flex items-center justify-between gap-2 p-2.5 rounded-lg border cursor-pointer @(!SidebarState.IsDarkMode ? "border-indigo-600 bg-indigo-50/40 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-300" : "border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300")"
+                                    class="flex items-center justify-between gap-2 p-2.5 rounded-lg border cursor-pointer @(!SidebarState.IsDarkMode ? "border-[#EA580C] bg-orange-50/50 dark:bg-orange-500/10 text-[#C2410C] dark:text-orange-300" : "border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300")"
                                     @onclick="() => SidebarState.SetDarkModeAsync(false)">
                                 <span class="flex items-center gap-1.5">
                                     <span class="w-4 h-4 rounded bg-white border border-slate-200"></span>
@@ -184,12 +184,12 @@
                                 </span>
                                 @if (!SidebarState.IsDarkMode)
                                 {
-                                    <span class="w-4 h-4 rounded-full bg-indigo-600 text-white text-[10px] flex items-center justify-center">✓</span>
+                                    <span class="w-4 h-4 rounded-full bg-[#EA580C] text-white text-[10px] flex items-center justify-center">✓</span>
                                 }
                             </button>
 
                             <button type="button"
-                                    class="flex items-center justify-between gap-2 p-2.5 rounded-lg border cursor-pointer @(SidebarState.IsDarkMode ? "border-indigo-600 bg-indigo-50/40 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-300" : "border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300")"
+                                    class="flex items-center justify-between gap-2 p-2.5 rounded-lg border cursor-pointer @(SidebarState.IsDarkMode ? "border-[#EA580C] bg-orange-50/50 dark:bg-orange-500/10 text-[#C2410C] dark:text-orange-300" : "border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300")"
                                     @onclick="() => SidebarState.SetDarkModeAsync(true)">
                                 <span class="flex items-center gap-1.5">
                                     <span class="w-4 h-4 rounded bg-slate-900 border border-slate-700"></span>
@@ -197,7 +197,7 @@
                                 </span>
                                 @if (SidebarState.IsDarkMode)
                                 {
-                                    <span class="w-4 h-4 rounded-full bg-indigo-600 text-white text-[10px] flex items-center justify-center">✓</span>
+                                    <span class="w-4 h-4 rounded-full bg-[#EA580C] text-white text-[10px] flex items-center justify-center">✓</span>
                                 }
                             </button>
 
@@ -254,12 +254,12 @@
             <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 mb-5">Switch between Light Mode and Dark Mode across KargoCore.</p>
             <div class="flex items-center gap-3">
                 <button type="button"
-                        class="px-4 py-2 rounded-lg border text-xs font-semibold cursor-pointer @(!SidebarState.IsDarkMode ? "bg-indigo-600 text-white border-indigo-600" : "border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200")"
+                        class="px-4 py-2 rounded-lg border text-xs font-semibold cursor-pointer @(!SidebarState.IsDarkMode ? "bg-[#EA580C] text-white border-[#EA580C]" : "border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200")"
                         @onclick="() => SidebarState.SetDarkModeAsync(false)">
                     Light Mode
                 </button>
                 <button type="button"
-                        class="px-4 py-2 rounded-lg border text-xs font-semibold cursor-pointer @(SidebarState.IsDarkMode ? "bg-indigo-600 text-white border-indigo-600" : "border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200")"
+                        class="px-4 py-2 rounded-lg border text-xs font-semibold cursor-pointer @(SidebarState.IsDarkMode ? "bg-[#EA580C] text-white border-[#EA580C]" : "border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200")"
                         @onclick="() => SidebarState.SetDarkModeAsync(true)">
                     Dark Mode
                 </button>

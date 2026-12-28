@@ -12,6 +12,8 @@ public interface IAdminService
     Task<Result<bool>> AssignUserRoleAsync(int userId, AssignUserRoleRequest request, CancellationToken cancellationToken = default);
     Task<Result<IReadOnlyList<RoleResponse>>> GetRolesAsync(CancellationToken cancellationToken = default);
     Task<Result<RoleResponse>> CreateRoleAsync(CreateRoleRequest request, CancellationToken cancellationToken = default);
+    Task<Result<RoleResponse>> UpdateRoleAsync(int roleId, UpdateRoleRequest request, CancellationToken cancellationToken = default);
+    Task<Result<bool>> DeleteRoleAsync(int roleId, CancellationToken cancellationToken = default);
     Task<Result<IReadOnlyList<int>>> GetRolePermissionsAsync(int roleId, CancellationToken cancellationToken = default);
     Task<Result<bool>> AssignRolePermissionsAsync(int roleId, AssignRolePermissionsRequest request, CancellationToken cancellationToken = default);
     Task<Result<IReadOnlyList<PermissionResponse>>> GetPermissionsAsync(CancellationToken cancellationToken = default);

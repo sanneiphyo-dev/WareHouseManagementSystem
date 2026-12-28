@@ -109,6 +109,27 @@ public class AdminController(IAdminService adminService) : ControllerBase
         return this.ToActionResult(result);
     }
 
+    [HasPermission("role:assign-permission")]
+    [HttpPut("roles/{id:int}")]
+    public async Task<ActionResult<Result<RoleResponse>>> UpdateRole(
+        int id,
+        [FromBody] UpdateRoleRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await adminService.UpdateRoleAsync(id, request, cancellationToken);
+        return this.ToActionResult(result);
+    }
+
+    [HasPermission("role:assign-permission")]
+    [HttpDelete("roles/{id:int}")]
+    public async Task<ActionResult<Result<bool>>> DeleteRole(
+        int id,
+        CancellationToken cancellationToken)
+    {
+        var result = await adminService.DeleteRoleAsync(id, cancellationToken);
+        return this.ToActionResult(result);
+    }
+
     [HasPermission("role:view")]
     [HttpGet("roles/{id:int}/permissions")]
     public async Task<ActionResult<Result<IReadOnlyList<int>>>> GetRolePermissions(

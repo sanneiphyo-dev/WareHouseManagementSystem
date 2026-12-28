@@ -85,6 +85,22 @@ public class AuthSessionService(ProtectedSessionStorage sessionStorage)
         return false;
     }
 
+    public async Task UpdateUserAsync(UserSummaryResponse updatedUser)
+    {
+        User = updatedUser;
+        await sessionStorage.SetAsync(StorageKey, new StoredAuthSession
+        {
+            AccessToken = AccessToken,
+            RefreshToken = RefreshToken,
+            ExpiresAt = ExpiresAt,
+            User = updatedUser,
+            Menus = Menus,
+            Permissions = Permissions.ToList()
+        });
+
+        NotifyStateChanged();
+    }
+
     public async Task ClearSessionAsync()
     {
         AccessToken = string.Empty;

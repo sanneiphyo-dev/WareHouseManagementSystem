@@ -34,7 +34,7 @@
             </button>
 
             <button type="button"
-                    class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
                     @onclick="LoadAsync">
                 <span>Refresh Stock</span>
             </button>
@@ -53,7 +53,7 @@
         <div class="bg-white dark:bg-[#141824] rounded-xl border border-slate-200/80 dark:border-slate-800/80 p-5 shadow-hairline">
             <div class="flex items-center justify-between">
                 <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Total SKUs</span>
-                <div class="w-7 h-7 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                <div class="w-7 h-7 rounded-lg bg-orange-50 dark:bg-orange-500/15 text-[#EA580C] dark:text-orange-400 flex items-center justify-center">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M21 7.5l-9-5.25L3 7.5m18 0l-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" />
                     </svg>
@@ -69,7 +69,7 @@
         <div class="bg-white dark:bg-[#141824] rounded-xl border border-slate-200/80 dark:border-slate-800/80 p-5 shadow-hairline">
             <div class="flex items-center justify-between">
                 <span class="text-xs font-medium text-slate-500 dark:text-slate-400">In-Stock Units</span>
-                <div class="w-7 h-7 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                <div class="w-7 h-7 rounded-lg bg-orange-50 dark:bg-orange-500/15 text-[#EA580C] dark:text-orange-400 flex items-center justify-center">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 21h19.5m-18-18v18m10.5-18v18m6-13.5V21" />
                     </svg>
@@ -107,8 +107,7 @@
                         <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
                     </svg>
                     <input type="text"
-                           class="w-full pl-9 pr-3 py-1.5 rounded-lg bg-white dark:bg-[#0f1320] border border-slate-200 dark:border-slate-700/80 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
-                           placeholder="Search SKUs, products, or bins..."
+                           class="w-full pl-9 pr-3 py-1.5 rounded-lg bg-white dark:bg-[#0f1320] border border-slate-200 dark:border-slate-700/80 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#EA580C]"
                            @bind="_search"
                            @bind:event="oninput"
                            @bind:after="() => _page = 1" />
@@ -236,7 +235,7 @@
 
 <ConfirmDeleteModal IsOpen="@(_deleteTarget is not null)"
                     Title="Delete Product"
-                    Message="@($"Are you sure you want to delete {_deleteTarget?.ProductName} ({_deleteTarget?.Sku})? This action cannot be undone.")"
+                    Message="@($"Delete product \"{_deleteTarget?.ProductName}\"?")"
                     ErrorMessage="@_deleteError"
                     IsBusy="@_deleting"
                     OnCancel="CloseDeleteModal"

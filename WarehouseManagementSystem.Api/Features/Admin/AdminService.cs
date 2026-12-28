@@ -94,6 +94,11 @@ public class AdminService(
                 return Result<UserListItemResponse>.ValidationError("Username are required.");
             }
 
+            if (request.Username.Any(char.IsWhiteSpace))
+            {
+                return Result<UserListItemResponse>.ValidationError("Username cannot contain spaces.");
+            }
+
             if (string.IsNullOrWhiteSpace(request.Email))
             {
                 return Result<UserListItemResponse>.ValidationError("email are required.");
@@ -268,15 +273,53 @@ public class AdminService(
             var roles = await db.TblRoles
                 .AsNoTracking()
                 .OrderByDescending(r => r.Id)
-                .Select(r => new RoleResponse
+                .ToListAsync(cancellationToken);
+
+            var allPermissions = await db.TblPermissions
+                .AsNoTracking()
+                .Select(p => new { p.Id, p.Module })
+                .ToListAsync(cancellationToken);
+            var permModuleById = allPermissions.ToDictionary(p => p.Id, p => p.Module ?? string.Empty);
+            var totalModules = allPermissions
+                .Select(p => p.Module ?? string.Empty)
+                .Where(m => !string.IsNullOrWhiteSpace(m))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Count();
+            if (totalModules == 0) totalModules = 1;
+
+            var rolePerms = await db.TblRolePermissions
+                .AsNoTracking()
+                .Select(rp => new { rp.RoleId, rp.PermissionId })
+                .ToListAsync(cancellationToken);
+
+            var userCounts = await db.TblUserRoles
+                .AsNoTracking()
+                .GroupBy(ur => ur.RoleId)
+                .Select(g => new { RoleId = g.Key, Count = g.Select(x => x.UserId).Distinct().Count() })
+                .ToDictionaryAsync(x => x.RoleId, x => x.Count, cancellationToken);
+
+            var items = roles.Select(r =>
+            {
+                var rPerms = rolePerms.Where(rp => rp.RoleId == r.Id).ToList();
+                var modCount = rPerms
+                    .Select(rp => permModuleById.GetValueOrDefault(rp.PermissionId, string.Empty))
+                    .Where(m => !string.IsNullOrWhiteSpace(m))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .Count();
+
+                return new RoleResponse
                 {
                     Id = r.Id,
                     Name = r.Name,
-                    Description = r.Description
-                })
-                .ToListAsync(cancellationToken);
+                    Description = r.Description,
+                    PermissionCount = rPerms.Count,
+                    ModuleCount = modCount,
+                    TotalModuleCount = totalModules,
+                    AssignedUserCount = userCounts.GetValueOrDefault(r.Id, 0)
+                };
+            }).ToList();
 
-            return Result<IReadOnlyList<RoleResponse>>.Success(roles);
+            return Result<IReadOnlyList<RoleResponse>>.Success(items);
         }
         catch (Exception ex)
         {
@@ -325,6 +368,82 @@ public class AdminService(
         {
             logger.LogError(ex, "[WarehouseManagementSystem.Api] CreateRoleAsync => Unexpected error");
             return Result<RoleResponse>.SystemError();
+        }
+    }
+
+    public async Task<Result<RoleResponse>> UpdateRoleAsync(
+        int roleId,
+        UpdateRoleRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(request.Name))
+            {
+                return Result<RoleResponse>.ValidationError("Role name is required.");
+            }
+
+            var role = await db.TblRoles.FirstOrDefaultAsync(r => r.Id == roleId, cancellationToken);
+            if (role is null)
+            {
+                return Result<RoleResponse>.NotFound("Role not found.");
+            }
+
+            var name = request.Name.Trim();
+            var exists = await db.TblRoles.AsNoTracking()
+                .AnyAsync(r => r.Id != roleId && r.Name.ToLower() == name.ToLower(), cancellationToken);
+            if (exists)
+            {
+                return Result<RoleResponse>.Conflict("Role name already exists.");
+            }
+
+            role.Name = name;
+            role.Description = request.Description?.Trim();
+            await db.SaveChangesAsync(cancellationToken);
+
+            return Result<RoleResponse>.Success(
+                new RoleResponse
+                {
+                    Id = role.Id,
+                    Name = role.Name,
+                    Description = role.Description
+                },
+                "Role updated successfully.");
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "[WarehouseManagementSystem.Api] UpdateRoleAsync => Unexpected error for RoleId {RoleId}", roleId);
+            return Result<RoleResponse>.SystemError();
+        }
+    }
+
+    public async Task<Result<bool>> DeleteRoleAsync(int roleId, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var role = await db.TblRoles.FirstOrDefaultAsync(r => r.Id == roleId, cancellationToken);
+            if (role is null)
+            {
+                return Result<bool>.NotFound("Role not found.");
+            }
+
+            var hasUsers = await db.TblUserRoles.AsNoTracking().AnyAsync(ur => ur.RoleId == roleId, cancellationToken);
+            if (hasUsers)
+            {
+                return Result<bool>.Conflict("Cannot delete a role that is assigned to users.");
+            }
+
+            var rolePerms = await db.TblRolePermissions.Where(rp => rp.RoleId == roleId).ToListAsync(cancellationToken);
+            db.TblRolePermissions.RemoveRange(rolePerms);
+            db.TblRoles.Remove(role);
+            await db.SaveChangesAsync(cancellationToken);
+
+            return Result<bool>.Success(true, "Role deleted.");
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "[WarehouseManagementSystem.Api] DeleteRoleAsync => Unexpected error for RoleId {RoleId}", roleId);
+            return Result<bool>.SystemError();
         }
     }
 

@@ -1,0 +1,71 @@
+@namespace WareHouseManagementSystem.App.Components.Shared
+
+<section class="bg-white dark:bg-[#141824] rounded-[14px] border border-[#E2E8F0] dark:border-slate-800 shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
+    <div class="h-1.5 w-full bg-gradient-to-r from-[#EA580C] via-[#F97316] to-[#FB923C]" aria-hidden="true"></div>
+
+    <div class="px-6 py-5 flex flex-col md:flex-row md:items-center md:justify-between gap-5">
+        <div class="flex items-start sm:items-center gap-4 min-w-0">
+            <div class="w-12 h-12 rounded-xl bg-[#FFF7ED] dark:bg-orange-500/15 border border-[#FED7AA] dark:border-orange-500/30 text-[#C2410C] dark:text-orange-300 flex items-center justify-center text-base font-bold shrink-0 select-none">
+                @AvatarText
+            </div>
+
+            <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                    <h2 class="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-50 truncate">@Title</h2>
+                    @if (!string.IsNullOrWhiteSpace(CodeBadge))
+                    {
+                        <span class="px-2.5 py-0.5 rounded-md bg-[#F1F5F9] dark:bg-slate-800 text-xs font-semibold font-mono text-slate-700 dark:text-slate-300">
+                            @CodeBadge
+                        </span>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(InlineStatusLabel))
+                    {
+                        <StatusBadge Label="@InlineStatusLabel" Tone="@InlineStatusTone" ShowDot="@ShowInlineStatusDot" />
+                    }
+                </div>
+
+                @if (SubtitleContent is not null)
+                {
+                    <div class="mt-1.5 text-xs text-slate-600 dark:text-slate-400">
+                        @SubtitleContent
+                    </div>
+                }
+            </div>
+        </div>
+
+        <div class="w-full md:w-64 shrink-0 space-y-2 border-t md:border-t-0 border-[#F1F5F9] dark:border-slate-800 pt-3 md:pt-0">
+            <div class="flex items-center justify-between gap-2 @(string.IsNullOrWhiteSpace(RightStatusLabel) ? "md:justify-end" : "")">
+                <span class="text-sm font-bold text-slate-900 dark:text-slate-50 tabular-nums">@($"{ClampedUtilization:0.0}% Utilized")</span>
+                @if (!string.IsNullOrWhiteSpace(RightStatusLabel))
+                {
+                    <StatusBadge Label="@RightStatusLabel" Tone="@RightStatusTone" ShowDot="false" />
+                }
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(RightSubtext))
+            {
+                <div class="text-xs text-slate-600 dark:text-slate-400 tabular-nums md:text-right">@RightSubtext</div>
+            }
+
+            <div class="h-2 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden" role="progressbar" aria-valuenow="@((int)Math.Round(ClampedUtilization))" aria-valuemin="0" aria-valuemax="100">
+                <div class="h-full rounded-full bg-[#EA580C] dark:bg-orange-500 transition-all duration-300" style="@($"width: {ClampedUtilization:0.0}%")"></div>
+            </div>
+        </div>
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string AvatarText { get; set; } = "WH";
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    [Parameter] public string? CodeBadge { get; set; }
+    [Parameter] public string? InlineStatusLabel { get; set; }
+    [Parameter] public string InlineStatusTone { get; set; } = "auto";
+    [Parameter] public bool ShowInlineStatusDot { get; set; } = true;
+    [Parameter] public RenderFragment? SubtitleContent { get; set; }
+    [Parameter] public double Utilization { get; set; }
+    [Parameter] public string? RightStatusLabel { get; set; }
+    [Parameter] public string RightStatusTone { get; set; } = "warning";
+    [Parameter] public string? RightSubtext { get; set; }
+
+    private double ClampedUtilization => Math.Clamp(Utilization, 0, 100);
+}

@@ -1,0 +1,98 @@
+@namespace WareHouseManagementSystem.App.Components.Shared
+@using WarehouseManagementSystem.Api.Features.Inventory
+@using WarehouseManagementSystem.Api.Features.MasterData
+
+<div class="overflow-x-auto">
+    <table class="sh-table">
+        <thead>
+            <tr>
+                <th class="w-14">Sr.</th>
+                <th>Date</th>
+                <th>Product</th>
+                <th>Type</th>
+                <th>Reference</th>
+                <th class="text-right">Quantity</th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (!CanViewLedger)
+            {
+                <tr>
+                    <td colspan="6" class="py-10 text-center text-xs text-slate-500 dark:text-slate-400">
+                        You do not have permission to view inventory movement history.
+                    </td>
+                </tr>
+            }
+            else if (PagedMovements.Count == 0)
+            {
+                <tr>
+                    <td colspan="6" class="py-10 text-center text-xs text-slate-500 dark:text-slate-400">
+                        @EmptyMessage
+                    </td>
+                </tr>
+            }
+            else
+            {
+                @for (var idx = 0; idx < PagedMovements.Count; idx++)
+                {
+                    var m = PagedMovements[idx];
+                    var sr = ((SafePage - 1) * PageSize) + idx + 1;
+                    var prod = Products.FirstOrDefault(p => p.Id == m.ProductId);
+                    var productLabel = prod is not null ? $"{prod.Sku} — {prod.Name}" : "Catalog SKU";
+                    var refLabel = string.IsNullOrWhiteSpace(m.ReferenceType)
+                        ? "Manual Entry"
+                        : $"{m.ReferenceType} #{m.ReferenceId}";
+
+                    <tr>
+                        <td class="font-mono text-xs text-slate-500 tabular-nums">@sr</td>
+                        <td class="font-mono text-xs text-slate-600 dark:text-slate-300 tabular-nums whitespace-nowrap">@m.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd")</td>
+                        <td class="font-medium text-slate-900 dark:text-slate-100">@productLabel</td>
+                        <td><StatusBadge Label="@m.MovementType" Tone="@GetTypeTone(m.MovementType)" ShowDot="false" /></td>
+                        <td class="font-mono text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">@refLabel</td>
+                        <td class="text-right font-semibold tabular-nums text-slate-900 dark:text-slate-100">@m.Quantity.ToString("#,##0.##")</td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+</div>
+
+@if (CanViewLedger)
+{
+    <PaginationBar CurrentPage="@SafePage"
+                   TotalCount="@Movements.Count"
+                   PageSize="@PageSize"
+                   OnPageChanged="p => _page = p" />
+}
+
+@code {
+    [Parameter] public IReadOnlyList<StockMovementResponse> Movements { get; set; } = [];
+    [Parameter] public IReadOnlyList<ProductResponse> Products { get; set; } = [];
+    [Parameter] public bool CanViewLedger { get; set; } = true;
+    [Parameter] public string EmptyMessage { get; set; } = "No stock movements recorded yet.";
+    [Parameter] public int PageSize { get; set; } = 5;
+
+    private int _page = 1;
+    private int _lastCount = -1;
+
+    private int TotalPages => Math.Max(1, (int)Math.Ceiling(Movements.Count / (double)PageSize));
+    private int SafePage => Math.Clamp(_page, 1, TotalPages);
+    private List<StockMovementResponse> PagedMovements => Movements.Skip((SafePage - 1) * PageSize).Take(PageSize).ToList();
+
+    protected override void OnParametersSet()
+    {
+        if (Movements.Count != _lastCount)
+        {
+            _lastCount = Movements.Count;
+            _page = 1;
+        }
+    }
+
+    private static string GetTypeTone(string movementType) => movementType.ToUpperInvariant() switch
+    {
+        "IN" or "INBOUND" => "success",
+        "OUT" or "OUTBOUND" => "warning",
+        "ADJUSTMENT" => "danger",
+        _ => "info"
+    };
+}

@@ -22,7 +22,7 @@
 
         <button type="button"
                 disabled="@(!AuthSession.HasPermission("grn:create"))"
-                class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-50 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] disabled:opacity-50 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
                 @onclick='() => Nav.NavigateTo("/inbound/goods-receipts/create")'>
             <span>+ New GRN</span>
         </button>
@@ -93,7 +93,7 @@
                                         <RowActionButtons DetailUrl="@($"/inbound/goods-receipts/{grn.Id}")"
                                                           EditUrl="@($"/inbound/goods-receipts/{grn.Id}/edit")"
                                                           CanRead="@AuthSession.HasPermission("grn:view")"
-                                                          CanEdit="@AuthSession.HasPermission("grn:create")"
+                                                          CanEdit="@(AuthSession.HasPermission("grn:create") || AuthSession.HasPermission("grn:complete"))"
                                                           CanDelete="@AuthSession.HasPermission("grn:create")"
                                                           OnDeleteClick="() => OpenDeleteModal(grn)" />
                                     </div>
@@ -113,9 +113,9 @@
 </div>
 
 <ConfirmDeleteModal IsOpen="@(_deleteTarget is not null)"
-                    Title="Goods Receipt Integrity Notice"
-                    Message="@($"Goods Receipt {_deleteTarget?.GrnNumber} is an inbound inventory ledger document and cannot be hard-deleted to preserve stock movement traceability.")"
-                    ConfirmText="Understood"
+                    Title="Delete Goods Receipt"
+                    Message="@($"GRN \"{_deleteTarget?.GrnNumber}\" cannot be deleted.")"
+                    ConfirmText="OK"
                     OnCancel="CloseDeleteModal"
                     OnConfirm="CloseDeleteModal" />
 

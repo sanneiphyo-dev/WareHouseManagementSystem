@@ -561,4 +561,142 @@ public class InboundService(
             return Result<bool>.SystemError();
         }
     }
+
+    public async Task<Result<PurchaseOrderResponse>> UpdatePurchaseOrderAsync(
+        int id,
+        UpdatePurchaseOrderRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var entity = await db.TblPurchaseOrders.FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
+            if (entity is null)
+            {
+                return Result<PurchaseOrderResponse>.NotFound("Purchase order not found.");
+            }
+
+            if (request.SupplierId <= 0 || request.WarehouseId <= 0)
+            {
+                return Result<PurchaseOrderResponse>.ValidationError("Supplier and warehouse are required.");
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.PoNumber))
+            {
+                var poNum = request.PoNumber.Trim().ToUpperInvariant();
+                if (!string.Equals(poNum, entity.PoNumber, StringComparison.OrdinalIgnoreCase))
+                {
+                    var dup = await db.TblPurchaseOrders.AsNoTracking().AnyAsync(p => p.Id != id && p.PoNumber == poNum, cancellationToken);
+                    if (dup)
+                    {
+                        return Result<PurchaseOrderResponse>.Conflict("PO Number already exists.");
+                    }
+
+                    entity.PoNumber = poNum;
+                }
+            }
+
+            entity.SupplierId = request.SupplierId;
+            entity.WarehouseId = request.WarehouseId;
+            entity.ExpectedDate = request.ExpectedDate;
+            if (request.Status is > 0)
+            {
+                entity.Status = request.Status.Value;
+            }
+
+            if (request.Items.Count > 0)
+            {
+                var existingItems = await db.TblPurchaseOrderItems.Where(i => i.PoId == id).ToListAsync(cancellationToken);
+                db.TblPurchaseOrderItems.RemoveRange(existingItems);
+                foreach (var item in request.Items.Where(i => i.ProductId > 0 && i.OrderedQty > 0))
+                {
+                    db.TblPurchaseOrderItems.Add(new TblPurchaseOrderItem
+                    {
+                        PoId = id,
+                        ProductId = item.ProductId,
+                        OrderedQty = item.OrderedQty,
+                        ReceivedQty = 0
+                    });
+                }
+            }
+
+            await db.SaveChangesAsync(cancellationToken);
+            return await GetPurchaseOrderByIdAsync(id, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "[WarehouseManagementSystem.Api] UpdatePurchaseOrderAsync => Unexpected error for Id {Id}", id);
+            return Result<PurchaseOrderResponse>.SystemError();
+        }
+    }
+
+    public async Task<Result<GoodsReceiptResponse>> UpdateGoodsReceiptAsync(
+        int id,
+        UpdateGoodsReceiptRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var entity = await db.TblGoodsReceipts.FirstOrDefaultAsync(g => g.Id == id, cancellationToken);
+            if (entity is null)
+            {
+                return Result<GoodsReceiptResponse>.NotFound("Goods receipt not found.");
+            }
+
+            if (request.WarehouseId <= 0)
+            {
+                return Result<GoodsReceiptResponse>.ValidationError("Warehouse is required.");
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.GrnNumber))
+            {
+                var grnNum = request.GrnNumber.Trim().ToUpperInvariant();
+                if (!string.Equals(grnNum, entity.GrnNumber, StringComparison.OrdinalIgnoreCase))
+                {
+                    var dup = await db.TblGoodsReceipts.AsNoTracking().AnyAsync(g => g.Id != id && g.GrnNumber == grnNum, cancellationToken);
+                    if (dup)
+                    {
+                        return Result<GoodsReceiptResponse>.Conflict("GRN Number already exists.");
+                    }
+
+                    entity.GrnNumber = grnNum;
+                }
+            }
+
+            entity.WarehouseId = request.WarehouseId;
+            entity.PoId = request.PoId is > 0 ? request.PoId : null;
+            if (request.ReceivedAt.HasValue)
+            {
+                entity.ReceivedAt = request.ReceivedAt.Value;
+            }
+            if (request.Status is > 0)
+            {
+                entity.Status = request.Status.Value;
+            }
+
+            if (request.Items.Count > 0)
+            {
+                var existingItems = await db.TblGoodsReceiptItems.Where(i => i.GrnId == id).ToListAsync(cancellationToken);
+                db.TblGoodsReceiptItems.RemoveRange(existingItems);
+                foreach (var item in request.Items.Where(i => i.ProductId > 0 && i.ReceivedQty > 0))
+                {
+                    db.TblGoodsReceiptItems.Add(new TblGoodsReceiptItem
+                    {
+                        GrnId = id,
+                        ProductId = item.ProductId,
+                        ReceivedQty = item.ReceivedQty,
+                        DamagedQty = item.DamagedQty < 0 ? 0 : item.DamagedQty,
+                        DestinationLocationId = item.DestinationLocationId
+                    });
+                }
+            }
+
+            await db.SaveChangesAsync(cancellationToken);
+            return await GetGoodsReceiptByIdAsync(id, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "[WarehouseManagementSystem.Api] UpdateGoodsReceiptAsync => Unexpected error for Id {Id}", id);
+            return Result<GoodsReceiptResponse>.SystemError();
+        }
+    }
 }

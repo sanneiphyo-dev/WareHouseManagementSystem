@@ -1,0 +1,53 @@
+@namespace WareHouseManagementSystem.App.Components.Shared
+
+<section class="bg-white dark:bg-[#141824] rounded-[14px] border border-[#E2E8F0] dark:border-slate-800 shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
+    <div class="h-1.5 w-full bg-gradient-to-r from-[#EA580C] via-[#F97316] to-[#FB923C]" aria-hidden="true"></div>
+
+    <div class="px-6 py-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div class="flex items-start sm:items-center gap-4 min-w-0">
+            <div class="w-12 h-12 rounded-xl bg-[#FFF7ED] dark:bg-orange-500/15 border border-[#FED7AA] dark:border-orange-500/30 text-[#C2410C] dark:text-orange-300 flex items-center justify-center text-base font-bold shrink-0 select-none">
+                @AvatarText
+            </div>
+
+            <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                    <h2 class="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-50 truncate">@Title</h2>
+                    @if (!string.IsNullOrWhiteSpace(CodeBadge))
+                    {
+                        <span class="px-2.5 py-0.5 rounded-md bg-[#F1F5F9] dark:bg-slate-800 text-xs font-semibold font-mono text-slate-700 dark:text-slate-300">
+                            @CodeBadge
+                        </span>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(StatusLabel))
+                    {
+                        <StatusBadge Label="@StatusLabel" Tone="@StatusTone" />
+                    }
+                </div>
+
+                @if (SubtitleContent is not null)
+                {
+                    <div class="mt-1.5 text-xs text-slate-600 dark:text-slate-400">
+                        @SubtitleContent
+                    </div>
+                }
+            </div>
+        </div>
+
+        @if (RightContent is not null)
+        {
+            <div class="flex flex-wrap items-center gap-2.5 shrink-0 border-t lg:border-t-0 border-[#F1F5F9] dark:border-slate-800 pt-3 lg:pt-0">
+                @RightContent
+            </div>
+        }
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string AvatarText { get; set; } = "KC";
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    [Parameter] public string? CodeBadge { get; set; }
+    [Parameter] public string? StatusLabel { get; set; }
+    [Parameter] public string StatusTone { get; set; } = "auto";
+    [Parameter] public RenderFragment? SubtitleContent { get; set; }
+    [Parameter] public RenderFragment? RightContent { get; set; }
+}

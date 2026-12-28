@@ -23,7 +23,7 @@
         @if (AuthSession.HasPermission("user:create") || AuthSession.HasPermission("admin.users.create"))
         {
             <button type="button"
-                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer self-start sm:self-auto"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer self-start sm:self-auto"
                     @onclick='() => Nav.NavigateTo("/admin/users/create")'>
                 <span>+ Create User</span>
             </button>
@@ -45,8 +45,7 @@
                         <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
                     </svg>
                     <input type="text"
-                           class="pl-9 pr-3 py-1.5 rounded-lg bg-slate-50 dark:bg-[#0b0e17] border border-slate-200 dark:border-slate-700/80 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500 w-48"
-                           placeholder="Search users..."
+                           class="pl-9 pr-3 py-1.5 rounded-lg bg-slate-50 dark:bg-[#0b0e17] border border-slate-200 dark:border-slate-700/80 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#EA580C] w-48"
                            value="@_search"
                            @oninput="OnSearchInput" />
                 </div>
@@ -120,7 +119,7 @@
                                 </td>
                                 <td class="text-slate-600 dark:text-slate-300">@user.Email</td>
                                 <td>
-                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-500/15 border border-indigo-200/80 dark:border-indigo-500/30 text-[11px] font-medium text-indigo-700 dark:text-indigo-300">
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-orange-50 dark:bg-orange-500/15 border border-orange-200/80 dark:border-orange-500/30 text-[11px] font-medium text-[#C2410C] dark:text-orange-300">
                                         @(string.IsNullOrWhiteSpace(user.RoleName) ? "Unassigned" : user.RoleName)
                                     </span>
                                 </td>
@@ -157,7 +156,7 @@
 
 <ConfirmDeleteModal IsOpen="@(_deleteTarget is not null)"
                     Title="Delete User"
-                    Message="@($"Are you sure you want to delete {_deleteTarget?.FullName ?? "this user"}? This action cannot be undone.")"
+                    Message="@($"Delete user \"{_deleteTarget?.FullName ?? "this user"}\"?")"
                     ErrorMessage="@_deleteError"
                     IsBusy="@_deleting"
                     OnCancel="CloseDeleteModal"
@@ -271,10 +270,10 @@
 
     private static string GetAvatarColor(int id) => (id % 5) switch
     {
-        0 => "bg-indigo-600",
-        1 => "bg-emerald-600",
-        2 => "bg-amber-600",
+        0 => "bg-[#EA580C]",
+        1 => "bg-amber-600",
+        2 => "bg-emerald-600",
         3 => "bg-rose-600",
-        _ => "bg-sky-600"
+        _ => "bg-slate-600"
     };
 }

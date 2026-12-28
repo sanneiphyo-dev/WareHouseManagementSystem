@@ -19,6 +19,7 @@ public class CreateWarehouseRequest
 
 public class UpdateWarehouseRequest
 {
+    public string? Code { get; set; }
     public string Name { get; set; } = string.Empty;
     public string? Address { get; set; }
     public bool IsActive { get; set; }
@@ -43,6 +44,8 @@ public class CreateZoneRequest
 
 public class UpdateZoneRequest
 {
+    public string? Code { get; set; }
+    public int? WarehouseId { get; set; }
     public string Name { get; set; } = string.Empty;
     public string ZoneType { get; set; } = string.Empty;
 }
@@ -77,6 +80,9 @@ public class CreateLocationRequest
 
 public class UpdateLocationRequest
 {
+    public string? Code { get; set; }
+    public int? WarehouseId { get; set; }
+    public int? ZoneId { get; set; }
     public string? Aisle { get; set; }
     public string? Rack { get; set; }
     public string? ShelfLevel { get; set; }

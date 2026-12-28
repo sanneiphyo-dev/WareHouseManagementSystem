@@ -1,5 +1,7 @@
 @page "/locations/{Id:int}"
 @page "/locations/{Id:int}/edit"
+@implements IDisposable
+@using System.ComponentModel.DataAnnotations
 @using WarehouseManagementSystem.Api.Features.Warehouse
 @using WareHouseManagementSystem.App.Services
 @inject WmsApiClient WmsApi
@@ -43,57 +45,70 @@
                 <DataAnnotationsValidator />
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-[1.15rem]">
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Warehouse</label>
-                        <input disabled value="@(MasterData.Warehouses.FirstOrDefault(w => w.Id == _item.WarehouseId)?.Name ?? $"WH #{_item.WarehouseId}")"
-                               class="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900/60 text-sm text-slate-500 cursor-not-allowed" />
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Warehouse <span class="text-[#E11D48]">*</span></label>
+                        <select value="@_form.WarehouseId" @onchange="OnWarehouseChanged"
+                                class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#EA580C] focus:ring-[3px] focus:ring-[#EA580C]/15 focus:outline-none">
+                            @foreach (var w in MasterData.Warehouses)
+                            {
+                                <option value="@w.Id">@w.Code - @w.Name</option>
+                            }
+                        </select>
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Zone</label>
-                        <input disabled value="@(MasterData.AllZones.FirstOrDefault(z => z.Id == _item.ZoneId)?.Name ?? $"Zone #{_item.ZoneId}")"
-                               class="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900/60 text-sm text-slate-500 cursor-not-allowed" />
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Zone <span class="text-[#E11D48]">*</span></label>
+                        <InputSelect @bind-Value="_form.ZoneId"
+                                     class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#EA580C] focus:ring-[3px] focus:ring-[#EA580C]/15 focus:outline-none">
+                            <option value="0">-- Select Zone --</option>
+                            @foreach (var z in MasterData.AllZones.Where(x => x.WarehouseId == _form.WarehouseId))
+                            {
+                                <option value="@z.Id">@z.Code - @z.Name</option>
+                            }
+                        </InputSelect>
+                        <ValidationMessage For="() => _form.ZoneId" class="text-xs text-[#E11D48] mt-1" />
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Bin Code</label>
-                        <input disabled value="@_item.Code"
-                               class="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900/60 text-sm font-mono text-slate-500 cursor-not-allowed" />
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Bin Code <span class="text-[#E11D48]">*</span></label>
+                        <InputText @bind-Value="_form.Code"
+                                   class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm font-mono uppercase text-slate-900 dark:text-slate-100 focus:border-[#EA580C] focus:ring-[3px] focus:ring-[#EA580C]/15 focus:outline-none" />
+                        <ValidationMessage For="() => _form.Code" class="text-xs text-[#E11D48] mt-1" />
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Max Weight (kg)</label>
                         <InputNumber @bind-Value="_form.MaxWeight"
-                                     class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#4F46E5] focus:ring-[3px] focus:ring-[#4F46E5]/12 focus:outline-none" />
+                                     class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#EA580C] focus:ring-[3px] focus:ring-[#EA580C]/15 focus:outline-none" />
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Aisle</label>
                         <InputText @bind-Value="_form.Aisle"
-                                   class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#4F46E5] focus:ring-[3px] focus:ring-[#4F46E5]/12 focus:outline-none" />
+                                   class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#EA580C] focus:ring-[3px] focus:ring-[#EA580C]/15 focus:outline-none" />
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Rack</label>
                         <InputText @bind-Value="_form.Rack"
-                                   class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#4F46E5] focus:ring-[3px] focus:ring-[#4F46E5]/12 focus:outline-none" />
+                                   class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#EA580C] focus:ring-[3px] focus:ring-[#EA580C]/15 focus:outline-none" />
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Shelf Level</label>
                         <InputText @bind-Value="_form.ShelfLevel"
-                                   class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#4F46E5] focus:ring-[3px] focus:ring-[#4F46E5]/12 focus:outline-none" />
+                                   class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#EA580C] focus:ring-[3px] focus:ring-[#EA580C]/15 focus:outline-none" />
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Bin</label>
                         <InputText @bind-Value="_form.Bin"
-                                   class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#4F46E5] focus:ring-[3px] focus:ring-[#4F46E5]/12 focus:outline-none" />
+                                   class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#EA580C] focus:ring-[3px] focus:ring-[#EA580C]/15 focus:outline-none" />
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Pickable Bin</label>
                         <div class="flex items-center justify-between px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0f1320]">
                             <span class="text-sm font-medium text-slate-700 dark:text-slate-200">@(_form.IsPickable ? "Pickable" : "Bulk Only")</span>
-                            <input type="checkbox" @bind="_form.IsPickable" class="w-4 h-4 rounded border-slate-300 text-[#4F46E5] cursor-pointer" />
+                            <input type="checkbox" @bind="_form.IsPickable" class="w-4 h-4 rounded border-slate-300 text-[#EA580C] cursor-pointer" />
                         </div>
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Bin Status</label>
                         <div class="flex items-center justify-between px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0f1320]">
                             <span class="text-sm font-medium text-slate-700 dark:text-slate-200">@(_form.IsActive ? "Active" : "Blocked")</span>
-                            <input type="checkbox" @bind="_form.IsActive" class="w-4 h-4 rounded border-slate-300 text-[#4F46E5] cursor-pointer" />
+                            <input type="checkbox" @bind="_form.IsActive" class="w-4 h-4 rounded border-slate-300 text-[#EA580C] cursor-pointer" />
                         </div>
                     </div>
                 </div>
@@ -114,7 +129,13 @@
         {
             @if (AuthSession.HasPermission("location:manage"))
             {
-                <a href="@($"/locations/{Id}/edit")" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold shadow-xs transition-colors"><span>Edit</span></a>
+                <button type="button" @onclick='() => Nav.NavigateTo($"/locations/{Id}/edit")'
+                        class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
+                    </svg>
+                    <span>Edit</span>
+                </button>
                 <button type="button" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer" @onclick="OpenDeleteModal"><span>Delete</span></button>
             }
         }
@@ -125,7 +146,7 @@
                 <button type="button" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer" @onclick="OpenDeleteModal"><span>Delete</span></button>
             }
             <button type="submit" form="loc-edit-form" disabled="@_busy"
-                    class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-60 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer">
+                    class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] disabled:opacity-60 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer">
                 <span>@(_busy ? "Saving..." : "Save Changes")</span>
             </button>
         }
@@ -134,7 +155,7 @@
 
 <ConfirmDeleteModal IsOpen="@_deleteModalOpen"
                     Title="Delete Location"
-                    Message="@($"Are you sure you want to delete bin {_item?.Code}? This action cannot be undone.")"
+                    Message="@($"Delete bin \"{_item?.Code}\"?")"
                     ErrorMessage="@_deleteError"
                     IsBusy="@_busy"
                     OnCancel="CloseDeleteModal"
@@ -143,11 +164,19 @@
 @code {
     [Parameter] public int Id { get; set; }
 
-    private string Mode => Nav.ToBaseRelativePath(Nav.Uri).Trim('/').ToLowerInvariant() switch
+    private string Mode => Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].Trim('/').ToLowerInvariant() switch
     {
         var p when p.EndsWith("/edit") => "edit",
         _ => "detail"
     };
+
+    protected override void OnInitialized() => Nav.LocationChanged += HandleLocationChanged;
+    private void HandleLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        _error = null;
+        _ = InvokeAsync(StateHasChanged);
+    }
+    public void Dispose() => Nav.LocationChanged -= HandleLocationChanged;
 
     private string PageHeading => Mode == "edit" ? "Edit Location" : "Location Details";
     private string PageSubtitle => Mode == "edit"
@@ -174,6 +203,9 @@
             {
                 _form = new LocationFormModel
                 {
+                    WarehouseId = _item.WarehouseId,
+                    ZoneId = _item.ZoneId,
+                    Code = _item.Code,
                     Aisle = _item.Aisle,
                     Rack = _item.Rack,
                     ShelfLevel = _item.ShelfLevel,
@@ -195,13 +227,27 @@
         return $"{wh} · {z}";
     }
 
+    private void OnWarehouseChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var wid))
+        {
+            _form.WarehouseId = wid;
+            _form.ZoneId = 0;
+        }
+    }
+
     private async Task SaveAsync()
     {
+        _error = null;
+        if (_form.ZoneId <= 0) { _error = "Zone is required."; return; }
         _busy = true;
         try
         {
             var res = await WmsApi.UpdateLocationAsync(Id, new UpdateLocationRequest
             {
+                WarehouseId = _form.WarehouseId,
+                ZoneId = _form.ZoneId,
+                Code = _form.Code.Trim().ToUpperInvariant(),
                 Aisle = _form.Aisle?.Trim(),
                 Rack = _form.Rack?.Trim(),
                 ShelfLevel = _form.ShelfLevel?.Trim(),
@@ -255,6 +301,11 @@
 
     private sealed class LocationFormModel
     {
+        public int WarehouseId { get; set; }
+        [Range(1, int.MaxValue, ErrorMessage = "Zone is required.")]
+        public int ZoneId { get; set; }
+        [Required(ErrorMessage = "Bin code is required.")]
+        public string Code { get; set; } = string.Empty;
         public string? Aisle { get; set; }
         public string? Rack { get; set; }
         public string? ShelfLevel { get; set; }

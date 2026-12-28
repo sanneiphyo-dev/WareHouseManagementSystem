@@ -61,9 +61,11 @@ public class CreateProductRequest
 
 public class UpdateProductRequest
 {
+    public string? Sku { get; set; }
     public string? Barcode { get; set; }
     public string Name { get; set; } = string.Empty;
     public int? CategoryId { get; set; }
+    public int? BaseUomId { get; set; }
     public string TrackingType { get; set; } = "NONE";
     public decimal ReorderLevel { get; set; }
     public bool IsActive { get; set; }
@@ -108,6 +110,7 @@ public class CreateSupplierRequest
 
 public class UpdateSupplierRequest
 {
+    public string? Code { get; set; }
     public string Name { get; set; } = string.Empty;
     public string? Phone { get; set; }
     public string? Email { get; set; }
@@ -138,6 +141,7 @@ public class CreateCustomerRequest
 
 public class UpdateCustomerRequest
 {
+    public string? Code { get; set; }
     public string Name { get; set; } = string.Empty;
     public string? Phone { get; set; }
     public string? Email { get; set; }

@@ -36,7 +36,7 @@
 
             <button type="button"
                     disabled="@(!CanManage)"
-                    class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-50 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] disabled:opacity-50 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
                     @onclick='() => Nav.NavigateTo("/warehouses/create")'>
                 <span>+ Add Warehouse</span>
             </button>
@@ -53,8 +53,7 @@
                         </svg>
                         <input type="text"
                                aria-label="Search warehouses"
-                               placeholder="Search warehouses…"
-                               class="w-full pl-9 pr-3 py-1.5 rounded-lg bg-white dark:bg-[#0f1320] border border-slate-200 dark:border-slate-700/80 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
+                               class="w-full pl-9 pr-3 py-1.5 rounded-lg bg-white dark:bg-[#0f1320] border border-slate-200 dark:border-slate-700/80 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#EA580C]"
                                @bind="_search"
                                @bind:event="oninput" />
                     </div>
@@ -136,7 +135,7 @@
                                         <button type="button" class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer" @onclick="ResetFilters">Reset Filters</button>
                                         @if (CanManage)
                                         {
-                                            <button type="button" class="px-3 py-1.5 rounded-lg bg-[#4F46E5] text-white text-xs font-semibold hover:bg-[#4338CA] cursor-pointer" @onclick='() => Nav.NavigateTo("/warehouses/create")'>+ Add Warehouse</button>
+                                            <button type="button" class="px-3 py-1.5 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer" @onclick='() => Nav.NavigateTo("/warehouses/create")'>+ Add Warehouse</button>
                                         }
                                     </div>
                                 </td>
@@ -164,7 +163,7 @@
                                         <div class="w-20">
                                             <div class="text-xs font-semibold tabular-nums text-slate-800 dark:text-slate-200 mb-1">@util.ToString("0.0")%</div>
                                             <div class="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                                                <div class="h-full rounded-full @(util >= 90 ? "bg-amber-500" : "bg-indigo-600")"
+                                                <div class="h-full rounded-full @(util >= 90 ? "bg-amber-500" : "bg-[#EA580C]")"
                                                      style="width:@(util.ToString("0.#", CultureInfo.InvariantCulture))%"></div>
                                             </div>
                                         </div>
@@ -208,7 +207,7 @@
 
 <ConfirmDeleteModal IsOpen="@(_deleteTarget is not null)"
                     Title="Delete Warehouse"
-                    Message="@($"Are you sure you want to delete warehouse {_deleteTarget?.Name} ({_deleteTarget?.Code})? This action cannot be undone.")"
+                    Message="@($"Delete warehouse \"{_deleteTarget?.Name}\"?")"
                     ErrorMessage="@_deleteError"
                     IsBusy="@_deleting"
                     OnCancel="CloseDeleteModal"

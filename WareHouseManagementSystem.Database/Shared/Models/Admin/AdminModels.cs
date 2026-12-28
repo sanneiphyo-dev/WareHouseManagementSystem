@@ -57,9 +57,20 @@ public class RoleResponse
     public int Id { get; set; }
     public string Name { get; set; } = string.Empty;
     public string? Description { get; set; }
+    public int PermissionCount { get; set; }
+    public int ModuleCount { get; set; }
+    public int TotalModuleCount { get; set; }
+    public int AssignedUserCount { get; set; }
+    public DateTime CreatedAt { get; set; } = new(2026, 11, 29, 0, 0, 0, DateTimeKind.Utc);
 }
 
 public class CreateRoleRequest
+{
+    public string Name { get; set; } = string.Empty;
+    public string? Description { get; set; }
+}
+
+public class UpdateRoleRequest
 {
     public string Name { get; set; } = string.Empty;
     public string? Description { get; set; }

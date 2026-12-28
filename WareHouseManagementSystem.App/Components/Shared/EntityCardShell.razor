@@ -12,6 +12,10 @@
 
     <!-- Unified 880px Card Surface -->
     <div class="max-w-[880px] bg-white dark:bg-[#141824] rounded-[14px] border border-[#E2E8F0] dark:border-slate-800 shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
+        @if (IsEditing)
+        {
+            <div class="h-1.5 w-full bg-gradient-to-r from-[#EA580C] via-[#F97316] to-[#FB923C]" aria-hidden="true"></div>
+        }
         @if (IsLoading)
         {
             <div class="p-8 space-y-5 animate-pulse">
@@ -51,7 +55,7 @@
                     }
                     else
                     {
-                        <div class="w-12 h-12 rounded-full bg-indigo-50 dark:bg-indigo-500/15 border border-indigo-100 dark:border-indigo-500/30 text-[#4F46E5] dark:text-indigo-300 flex items-center justify-center text-base font-bold shrink-0">
+                        <div class="w-12 h-12 @(IsEditing ? "rounded-xl" : "rounded-full") bg-[#FFF7ED] dark:bg-orange-500/15 border border-[#FED7AA] dark:border-orange-500/30 text-[#C2410C] dark:text-orange-300 flex items-center justify-center text-base font-bold shrink-0">
                             @AvatarText
                         </div>
                     }
@@ -64,6 +68,10 @@
                                     @CodeBadge
                                 </span>
                             }
+                            @if (IsEditing && !string.IsNullOrWhiteSpace(StatusLabel))
+                            {
+                                <StatusBadge Label="@StatusLabel" Tone="@StatusTone" />
+                            }
                         </div>
                         @if (!string.IsNullOrWhiteSpace(EntitySubtitle))
                         {
@@ -72,7 +80,16 @@
                     </div>
                 </div>
 
-                @if (!string.IsNullOrWhiteSpace(StatusLabel))
+                @if (IsEditing)
+                {
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FFF7ED] dark:bg-orange-500/15 border border-[#FED7AA] dark:border-orange-500/30 text-xs font-semibold text-[#C2410C] dark:text-orange-300 shrink-0">
+                        <svg class="w-3.5 h-3.5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
+                        </svg>
+                        <span>Editing Mode</span>
+                    </span>
+                }
+                else if (!string.IsNullOrWhiteSpace(StatusLabel))
                 {
                     <StatusBadge Label="@StatusLabel" Tone="@StatusTone" />
                 }
@@ -114,6 +131,7 @@
     [Parameter] public string? EntitySubtitle { get; set; }
     [Parameter] public string? StatusLabel { get; set; }
     [Parameter] public string StatusTone { get; set; } = "auto";
+    [Parameter] public bool IsEditing { get; set; }
 
     [Parameter] public RenderFragment? BodyContent { get; set; }
     [Parameter] public RenderFragment? FooterLeft { get; set; }

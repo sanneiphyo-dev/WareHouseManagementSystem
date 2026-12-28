@@ -37,14 +37,23 @@ public class WmsApiClient(
     public Task<Result<RoleResponse>> CreateRoleAsync(CreateRoleRequest request, CancellationToken ct = default)
         => PostAsync<CreateRoleRequest, RoleResponse>("api/Admin/roles", request, ct);
 
+    public Task<Result<RoleResponse>> UpdateRoleAsync(int roleId, UpdateRoleRequest request, CancellationToken ct = default)
+        => PutAsync<UpdateRoleRequest, RoleResponse>($"api/Admin/roles/{roleId}", request, ct);
+
+    public Task<Result<bool>> DeleteRoleAsync(int roleId, CancellationToken ct = default)
+        => DeleteAsync<bool>($"api/Admin/roles/{roleId}", ct);
+
     public Task<Result<IReadOnlyList<int>>> GetRolePermissionsAsync(int roleId, CancellationToken ct = default)
         => GetAsync<IReadOnlyList<int>>($"api/Admin/roles/{roleId}/permissions", ct);
 
     public Task<Result<bool>> AssignRolePermissionsAsync(int roleId, IReadOnlyList<int> permissionIds, CancellationToken ct = default)
         => PutAsync<AssignRolePermissionsRequest, bool>($"api/Admin/roles/{roleId}/permissions", new AssignRolePermissionsRequest { PermissionIds = permissionIds }, ct);
 
-    public Task<Result<bool>> UpdateProfileAsync(UpdateProfileRequest request, CancellationToken ct = default)
-        => PutAsync<UpdateProfileRequest, bool>("api/Auth/profile", request, ct);
+    public Task<Result<ProfileResponse>> GetProfileAsync(CancellationToken ct = default)
+        => GetAsync<ProfileResponse>("api/Auth/profile", ct);
+
+    public Task<Result<ProfileResponse>> UpdateProfileAsync(UpdateProfileRequest request, CancellationToken ct = default)
+        => PutAsync<UpdateProfileRequest, ProfileResponse>("api/Auth/profile", request, ct);
 
     public Task<Result<bool>> ChangePasswordAsync(ChangePasswordRequest request, CancellationToken ct = default)
         => PostAsync<ChangePasswordRequest, bool>("api/Auth/change-password", request, ct);
@@ -182,6 +191,9 @@ public class WmsApiClient(
     public Task<Result<PurchaseOrderResponse>> CreatePurchaseOrderAsync(CreatePurchaseOrderRequest request, CancellationToken ct = default)
         => PostAsync<CreatePurchaseOrderRequest, PurchaseOrderResponse>("api/purchase-orders", request, ct);
 
+    public Task<Result<PurchaseOrderResponse>> UpdatePurchaseOrderAsync(int id, UpdatePurchaseOrderRequest request, CancellationToken ct = default)
+        => PutAsync<UpdatePurchaseOrderRequest, PurchaseOrderResponse>($"api/purchase-orders/{id}", request, ct);
+
     public Task<Result<bool>> ApprovePurchaseOrderAsync(int id, CancellationToken ct = default)
         => PostEmptyAsync<bool>($"api/purchase-orders/{id}/approve", ct);
 
@@ -198,6 +210,9 @@ public class WmsApiClient(
 
     public Task<Result<GoodsReceiptResponse>> CreateGoodsReceiptAsync(CreateGoodsReceiptRequest request, CancellationToken ct = default)
         => PostAsync<CreateGoodsReceiptRequest, GoodsReceiptResponse>("api/goods-receipts", request, ct);
+
+    public Task<Result<GoodsReceiptResponse>> UpdateGoodsReceiptAsync(int id, UpdateGoodsReceiptRequest request, CancellationToken ct = default)
+        => PutAsync<UpdateGoodsReceiptRequest, GoodsReceiptResponse>($"api/goods-receipts/{id}", request, ct);
 
     public Task<Result<bool>> CompleteGoodsReceiptAsync(int id, CancellationToken ct = default)
         => PostEmptyAsync<bool>($"api/goods-receipts/{id}/complete", ct);

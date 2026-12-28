@@ -31,6 +31,16 @@ public class CreatePurchaseOrderRequest
     public IReadOnlyList<PurchaseOrderItemRequest> Items { get; set; } = [];
 }
 
+public class UpdatePurchaseOrderRequest
+{
+    public string? PoNumber { get; set; }
+    public int SupplierId { get; set; }
+    public int WarehouseId { get; set; }
+    public DateOnly? ExpectedDate { get; set; }
+    public int? Status { get; set; }
+    public IReadOnlyList<PurchaseOrderItemRequest> Items { get; set; } = [];
+}
+
 public class PurchaseOrderItemResponse
 {
     public int Id { get; set; }
@@ -75,6 +85,16 @@ public class CreateGoodsReceiptRequest
 {
     public int? PoId { get; set; }
     public int WarehouseId { get; set; }
+    public IReadOnlyList<GoodsReceiptItemRequest> Items { get; set; } = [];
+}
+
+public class UpdateGoodsReceiptRequest
+{
+    public string? GrnNumber { get; set; }
+    public int? PoId { get; set; }
+    public int WarehouseId { get; set; }
+    public DateTime? ReceivedAt { get; set; }
+    public int? Status { get; set; }
     public IReadOnlyList<GoodsReceiptItemRequest> Items { get; set; } = [];
 }
 

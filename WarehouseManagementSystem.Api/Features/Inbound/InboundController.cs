@@ -50,6 +50,17 @@ public class InboundController(IInboundService inboundService) : ControllerBase
         return this.ToActionResult(result);
     }
 
+    [HasPermission("po:create")]
+    [HttpPut("purchase-orders/{id:int}")]
+    public async Task<ActionResult<Result<PurchaseOrderResponse>>> UpdatePurchaseOrder(
+        int id,
+        [FromBody] UpdatePurchaseOrderRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await inboundService.UpdatePurchaseOrderAsync(id, request, cancellationToken);
+        return this.ToActionResult(result);
+    }
+
     [HasPermission("po:approve")]
     [HttpPost("purchase-orders/{id:int}/approve")]
     public async Task<ActionResult<Result<bool>>> ApprovePurchaseOrder(
@@ -105,6 +116,17 @@ public class InboundController(IInboundService inboundService) : ControllerBase
         }
 
         var result = await inboundService.CreateGoodsReceiptAsync(userId, request, cancellationToken);
+        return this.ToActionResult(result);
+    }
+
+    [HasPermission("grn:create")]
+    [HttpPut("goods-receipts/{id:int}")]
+    public async Task<ActionResult<Result<GoodsReceiptResponse>>> UpdateGoodsReceipt(
+        int id,
+        [FromBody] UpdateGoodsReceiptRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await inboundService.UpdateGoodsReceiptAsync(id, request, cancellationToken);
         return this.ToActionResult(result);
     }
 

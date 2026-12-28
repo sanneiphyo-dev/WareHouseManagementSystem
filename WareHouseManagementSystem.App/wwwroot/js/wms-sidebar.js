@@ -18,6 +18,9 @@ window.wmsSidebar = {
     setBodyScrollLock: (locked) => {
         document.body.style.overflow = locked ? 'hidden' : '';
     },
+    printWindow: () => {
+        window.print();
+    },
     downloadCsv: (filename, content) => {
         const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);

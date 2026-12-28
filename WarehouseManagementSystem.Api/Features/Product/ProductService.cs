@@ -190,6 +190,32 @@ public class ProductService(
                 return Result<ProductResponse>.NotFound("Product not found.");
             }
 
+            if (!string.IsNullOrWhiteSpace(request.Sku))
+            {
+                var sku = request.Sku.Trim().ToUpperInvariant();
+                if (!string.Equals(sku, entity.Sku, StringComparison.OrdinalIgnoreCase))
+                {
+                    var skuExists = await db.TblProducts.AsNoTracking().AnyAsync(p => p.Id != id && p.Sku == sku, cancellationToken);
+                    if (skuExists)
+                    {
+                        return Result<ProductResponse>.Conflict("Product SKU already exists.");
+                    }
+
+                    entity.Sku = sku;
+                }
+            }
+
+            if (request.BaseUomId is > 0 && request.BaseUomId.Value != entity.BaseUomId)
+            {
+                var uomExists = await db.TblUnitsOfMeasures.AsNoTracking().AnyAsync(u => u.Id == request.BaseUomId.Value, cancellationToken);
+                if (!uomExists)
+                {
+                    return Result<ProductResponse>.NotFound("Base UOM not found.");
+                }
+
+                entity.BaseUomId = request.BaseUomId.Value;
+            }
+
             entity.Barcode = request.Barcode?.Trim();
             entity.Name = request.Name.Trim();
             entity.CategoryId = request.CategoryId;

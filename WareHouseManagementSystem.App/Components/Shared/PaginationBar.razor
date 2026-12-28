@@ -33,7 +33,7 @@
             var isActive = pageNum == safePage;
             <button type="button"
                     aria-current="@(isActive ? "page" : null)"
-                    class="min-w-[30px] h-[30px] px-2 rounded-lg font-semibold tabular-nums transition-colors cursor-pointer @(isActive ? "bg-[#4F46E5] text-white shadow-xs" : "border border-transparent text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800")"
+                    class="min-w-[30px] h-[30px] px-2 rounded-lg font-semibold tabular-nums transition-colors cursor-pointer @(isActive ? "bg-[#EA580C] text-white shadow-xs" : "border border-transparent text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800")"
                     @onclick="() => ChangePageAsync(pageNum)">
                 @pageNum
             </button>

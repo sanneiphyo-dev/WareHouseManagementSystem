@@ -104,6 +104,22 @@ public class WarehouseService(
                 return Result<WarehouseResponse>.NotFound("Warehouse not found.");
             }
 
+            if (!string.IsNullOrWhiteSpace(request.Code))
+            {
+                var code = request.Code.Trim().ToUpperInvariant();
+                if (!string.Equals(code, entity.Code, StringComparison.OrdinalIgnoreCase))
+                {
+                    var codeExists = await db.TblWarehouses.AsNoTracking()
+                        .AnyAsync(w => w.Id != id && w.Code == code, cancellationToken);
+                    if (codeExists)
+                    {
+                        return Result<WarehouseResponse>.Conflict("Warehouse code already exists.");
+                    }
+
+                    entity.Code = code;
+                }
+            }
+
             entity.Name = request.Name.Trim();
             entity.Address = request.Address?.Trim();
             entity.IsActive = request.IsActive;
@@ -223,6 +239,32 @@ public class WarehouseService(
             if (entity is null)
             {
                 return Result<ZoneResponse>.NotFound("Zone not found.");
+            }
+
+            var targetWarehouseId = request.WarehouseId is > 0 ? request.WarehouseId.Value : entity.WarehouseId;
+            if (targetWarehouseId != entity.WarehouseId)
+            {
+                var whExists = await db.TblWarehouses.AsNoTracking()
+                    .AnyAsync(w => w.Id == targetWarehouseId, cancellationToken);
+                if (!whExists)
+                {
+                    return Result<ZoneResponse>.NotFound("Parent warehouse not found.");
+                }
+
+                entity.WarehouseId = targetWarehouseId;
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.Code))
+            {
+                var code = request.Code.Trim().ToUpperInvariant();
+                var codeExists = await db.TblZones.AsNoTracking()
+                    .AnyAsync(z => z.Id != id && z.WarehouseId == targetWarehouseId && z.Code == code, cancellationToken);
+                if (codeExists)
+                {
+                    return Result<ZoneResponse>.Conflict("Zone code already exists in this warehouse.");
+                }
+
+                entity.Code = code;
             }
 
             entity.Name = request.Name.Trim();
@@ -350,6 +392,34 @@ public class WarehouseService(
             if (entity is null)
             {
                 return Result<LocationResponse>.NotFound("Location not found.");
+            }
+
+            var targetWarehouseId = request.WarehouseId is > 0 ? request.WarehouseId.Value : entity.WarehouseId;
+            var targetZoneId = request.ZoneId is > 0 ? request.ZoneId.Value : entity.ZoneId;
+            if (targetWarehouseId != entity.WarehouseId || targetZoneId != entity.ZoneId)
+            {
+                var zoneValid = await db.TblZones.AsNoTracking()
+                    .AnyAsync(z => z.Id == targetZoneId && z.WarehouseId == targetWarehouseId, cancellationToken);
+                if (!zoneValid)
+                {
+                    return Result<LocationResponse>.ValidationError("Selected zone does not belong to the selected warehouse.");
+                }
+
+                entity.WarehouseId = targetWarehouseId;
+                entity.ZoneId = targetZoneId;
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.Code))
+            {
+                var code = request.Code.Trim().ToUpperInvariant();
+                var codeExists = await db.TblLocations.AsNoTracking()
+                    .AnyAsync(l => l.Id != id && l.WarehouseId == targetWarehouseId && l.Code == code, cancellationToken);
+                if (codeExists)
+                {
+                    return Result<LocationResponse>.Conflict("Bin code already exists in this warehouse.");
+                }
+
+                entity.Code = code;
             }
 
             entity.Aisle = request.Aisle?.Trim();

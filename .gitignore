@@ -371,3 +371,7 @@ skills-lock.json
 
 # Documentation / Markdown files
 *.md
+
+# Runtime product image uploads
+WareHouseManagementSystem.App/wwwroot/images/products/uploads/
+WareHouseManagementSystem.App/wwwroot/images/avatars/

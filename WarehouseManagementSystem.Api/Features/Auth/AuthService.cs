@@ -29,6 +29,12 @@ public class AuthService(
                 return Result<LoginResponse>.ValidationError("Username are required.");
             }
 
+            if (request.Username.Any(char.IsWhiteSpace))
+            {
+                logger.LogWarning("[WarehouseManagementSystem.Api] LoginAsync => Username contains spaces");
+                return Result<LoginResponse>.ValidationError("Username cannot contain spaces.");
+            }
+
             if (string.IsNullOrWhiteSpace(request.Password))
             {
                 logger.LogWarning("[WarehouseManagementSystem.Api] LoginAsync => Missing password");

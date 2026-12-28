@@ -24,7 +24,7 @@
 
         <button type="button"
                 disabled="@(!AuthSession.HasPermission("po:create"))"
-                class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-50 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] disabled:opacity-50 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
                 @onclick='() => Nav.NavigateTo("/inbound/purchase-orders/create")'>
             <span>+ New Purchase Order</span>
         </button>
@@ -103,7 +103,7 @@
                                         <RowActionButtons DetailUrl="@($"/inbound/purchase-orders/{po.Id}")"
                                                           EditUrl="@($"/inbound/purchase-orders/{po.Id}/edit")"
                                                           CanRead="@AuthSession.HasPermission("po:view")"
-                                                          CanEdit="@AuthSession.HasPermission("po:create")"
+                                                          CanEdit="@(AuthSession.HasPermission("po:create") || AuthSession.HasPermission("po:approve"))"
                                                           CanDelete="@(po.Status is (int)EnumPurchaseOrderStatus.Draft or (int)EnumPurchaseOrderStatus.Approved && AuthSession.HasPermission("po:cancel"))"
                                                           OnDeleteClick="() => OpenDeleteModal(po)" />
                                     </div>
@@ -123,10 +123,10 @@
 </div>
 
 <ConfirmDeleteModal IsOpen="@(_deleteTarget is not null)"
-                    Title="Cancel Purchase Order"
-                    Message="@($"Are you sure you want to cancel Purchase Order {_deleteTarget?.PoNumber}? This prevents further goods receipts.")"
-                    ConfirmText="Confirm Cancel PO"
-                    BusyText="Cancelling..."
+                    Title="Delete Purchase Order"
+                    Message="@($"Cancel PO \"{_deleteTarget?.PoNumber}\"?")"
+                    ConfirmText="Confirm Delete"
+                    BusyText="Deleting..."
                     ErrorMessage="@_deleteError"
                     IsBusy="@_deleting"
                     OnCancel="CloseDeleteModal"

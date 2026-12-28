@@ -4,6 +4,7 @@
 @using WareHouseManagementSystem.App.Services
 @inject WmsApiClient WmsApi
 @inject MasterDataCacheService MasterData
+@inject ProductImageService ProductImages
 @inject AuthSessionService AuthSession
 @inject ToastService Toast
 @inject NavigationManager Nav
@@ -21,7 +22,7 @@
 
         <button type="button"
                 disabled="@(!CanManage)"
-                class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-50 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] disabled:opacity-50 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
                 @onclick='() => Nav.NavigateTo("/products/create")'>
             <span>+ Add Product</span>
         </button>
@@ -32,7 +33,6 @@
             <div class="flex flex-wrap items-center gap-2 flex-1">
                 <input type="text"
                        aria-label="Search products"
-                       placeholder="Search SKU, barcode, or product name…"
                        class="w-full max-w-xs px-3 py-1.5 rounded-lg bg-white dark:bg-[#0f1320] border border-slate-200 dark:border-slate-700/80 text-xs text-slate-900 dark:text-slate-100"
                        value="@_search"
                        @oninput="OnSearchInput" />
@@ -126,7 +126,7 @@
 
 <ConfirmDeleteModal IsOpen="@(_deleteTarget is not null)"
                     Title="Delete Product"
-                    Message="@($"Are you sure you want to delete {_deleteTarget?.Name} ({_deleteTarget?.Sku})? This action cannot be undone.")"
+                    Message="@($"Delete product \"{_deleteTarget?.Name}\"?")"
                     ErrorMessage="@_deleteError"
                     IsBusy="@_deleting"
                     OnCancel="CloseDeleteModal"
@@ -168,6 +168,7 @@
             var res = await WmsApi.DeleteProductAsync(_deleteTarget.Id);
             if (res.IsSuccess)
             {
+                ProductImages.DeleteAllForProduct(_deleteTarget.Id);
                 _deleteTarget = null;
                 await MasterData.RefreshCatalogAsync();
                 Toast.Show("Product deleted.");

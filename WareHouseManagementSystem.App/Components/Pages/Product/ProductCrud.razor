@@ -1,146 +1,633 @@
 @page "/products/{Id:int}"
 @page "/products/{Id:int}/edit"
+@implements IDisposable
 @using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.JSInterop
+@using WarehouseManagementSystem.Api.Features.Inbound
+@using WarehouseManagementSystem.Api.Features.Inventory
 @using WarehouseManagementSystem.Api.Features.MasterData
 @using WareHouseManagementSystem.App.Services
 @inject WmsApiClient WmsApi
 @inject MasterDataCacheService MasterData
+@inject ProductImageService ProductImages
 @inject AuthSessionService AuthSession
 @inject ToastService Toast
 @inject NavigationManager Nav
+@inject IJSRuntime JS
 
 <PageTitle>@PageHeading · KargoCore</PageTitle>
 
-<EntityCardShell PageTitle="@PageHeading"
-                 Subtitle="@PageSubtitle"
-                 IsLoading="@_loading"
-                 NotFound="@(_item is null)"
-                 NotFoundMessage="Product not found."
-                 BackUrl="/products"
-                 AvatarText="SK"
-                 EntityTitle="@(_item?.Name ?? "")"
-                 CodeBadge="@(_item?.Sku)"
-                 StatusLabel="@(_item is not null ? (_item.IsActive ? "Active" : "Inactive") : null)">
-    <BodyContent>
-        @if (Mode == "detail" && _item is not null)
+@if (Mode == "detail")
+{
+    <div class="space-y-5 max-w-[1040px]">
+        <!-- Clean Page Header -->
+        <div class="kc-no-print">
+            <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50">@PageHeading</h1>
+            <p class="text-[13px] text-slate-500 dark:text-slate-400 mt-1">@PageSubtitle</p>
+        </div>
+
+        @if (_loading)
         {
-            var catName = _item.CategoryId.HasValue ? MasterData.Categories.FirstOrDefault(c => c.Id == _item.CategoryId.Value)?.Name : null;
-            var uom = MasterData.Uoms.FirstOrDefault(u => u.Id == _item.BaseUomId);
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <DetailInfoTile Label="Barcode" Value="@_item.Barcode" EmptyText="No barcode" Monospace="true" Icon="barcode" />
-                <DetailInfoTile Label="Category" Value="@catName" EmptyText="Uncategorized" Icon="tag" />
-                <DetailInfoTile Label="Base UOM" Value="@(uom is not null ? $"{uom.Code} ({uom.Name})" : $"UOM #{_item.BaseUomId}")" Icon="box" />
-                <DetailInfoTile Label="Tracking Type" Icon="shield">
-                    <ValueContent>
-                        <StatusBadge Label="@_item.TrackingType" Tone="@(_item.TrackingType == "BATCH" ? "warning" : _item.TrackingType == "SERIAL" ? "info" : "neutral")" ShowDot="false" />
-                    </ValueContent>
-                </DetailInfoTile>
-                <DetailInfoTile Label="Reorder Level" Value="@($"{_item.ReorderLevel:#,##0} units")" Icon="layers" />
-                <DetailInfoTile Label="Expiry / FEFO" Value="@(_item.TrackingType == "BATCH" ? "Batch & Expiry Tracked" : "Standard")" Icon="calendar" />
+            <div class="bg-white dark:bg-[#141824] rounded-[14px] border border-[#E2E8F0] dark:border-slate-800 p-6 space-y-5 animate-pulse">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <div class="lg:col-span-3 h-36 rounded-xl bg-slate-100 dark:bg-slate-800"></div>
+                    <div class="lg:col-span-5 space-y-3">
+                        <div class="h-6 w-56 rounded bg-slate-200 dark:bg-slate-800"></div>
+                        <div class="h-5 w-36 rounded bg-slate-100 dark:bg-slate-800"></div>
+                        <div class="h-14 w-64 rounded bg-slate-100 dark:bg-slate-800"></div>
+                    </div>
+                    <div class="lg:col-span-4 grid grid-cols-2 gap-3">
+                        <div class="h-20 rounded-xl bg-slate-100 dark:bg-slate-800"></div>
+                        <div class="h-20 rounded-xl bg-slate-100 dark:bg-slate-800"></div>
+                        <div class="h-20 rounded-xl bg-slate-100 dark:bg-slate-800"></div>
+                        <div class="h-20 rounded-xl bg-slate-100 dark:bg-slate-800"></div>
+                    </div>
+                </div>
             </div>
         }
-        else if (Mode == "edit" && _item is not null)
+        else if (_item is null)
         {
-            <EditForm id="prod-edit-form" Model="_form" OnValidSubmit="SaveAsync" class="space-y-5">
-                <DataAnnotationsValidator />
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-[1.15rem]">
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">SKU</label>
-                        <input disabled value="@_item.Sku"
-                               class="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900/60 text-sm font-mono text-slate-500 cursor-not-allowed" />
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Product Name <span class="text-[#E11D48]">*</span></label>
-                        <InputText @bind-Value="_form.Name"
-                                   class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#4F46E5] focus:ring-[3px] focus:ring-[#4F46E5]/12 focus:outline-none" />
-                        <ValidationMessage For="() => _form.Name" class="text-xs text-[#E11D48] mt-1" />
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Barcode</label>
-                        <InputText @bind-Value="_form.Barcode"
-                                   class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm font-mono text-slate-900 dark:text-slate-100 focus:border-[#4F46E5] focus:ring-[3px] focus:ring-[#4F46E5]/12 focus:outline-none" />
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Product Category <span class="text-[#E11D48]">*</span></label>
-                        <InputSelect @bind-Value="_form.CategoryIdStr"
-                                     class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#4F46E5] focus:ring-[3px] focus:ring-[#4F46E5]/12 focus:outline-none">
-                            <option value="">-- Select Product Category --</option>
-                            @foreach (var c in MasterData.Categories)
+            <div class="bg-white dark:bg-[#141824] rounded-[14px] border border-[#E2E8F0] dark:border-slate-800 p-10 text-center space-y-3">
+                <p class="text-sm font-medium text-slate-600 dark:text-slate-300">Product not found.</p>
+                <BackButton FallbackUrl="/products" />
+            </div>
+        }
+        else
+        {
+            var cat = _item.CategoryId.HasValue ? MasterData.Categories.FirstOrDefault(c => c.Id == _item.CategoryId.Value) : null;
+            var parentCat = cat?.ParentId is int pid ? MasterData.Categories.FirstOrDefault(c => c.Id == pid) : null;
+            var uom = MasterData.Uoms.FirstOrDefault(u => u.Id == _item.BaseUomId);
+
+            var totalOnHand = _balances.Sum(b => b.QtyOnHand);
+            var totalAvailable = _balances.Sum(b => b.QtyAvailable);
+            var totalReserved = _balances.Sum(b => b.QtyReserved);
+
+            var primaryBal = _balances.OrderByDescending(b => b.QtyOnHand).FirstOrDefault();
+            var primaryLoc = primaryBal is not null ? MasterData.AllLocations.FirstOrDefault(l => l.Id == primaryBal.LocationId) : null;
+            var primaryZone = primaryLoc is not null ? MasterData.AllZones.FirstOrDefault(z => z.Id == primaryLoc.ZoneId) : null;
+            var primaryWh = primaryBal is not null
+                ? MasterData.Warehouses.FirstOrDefault(w => w.Id == primaryBal.WarehouseId)
+                : MasterData.Warehouses.FirstOrDefault();
+
+            var lastMovement = _movements.OrderByDescending(m => m.CreatedAt).FirstOrDefault();
+            var barcodeDisplay = string.IsNullOrWhiteSpace(_item.Barcode) ? _item.Sku : _item.Barcode!;
+            var barcodeBars = WarehouseDisplayHelper.BuildBarcodeBars(barcodeDisplay);
+
+            <!-- Top Hero Product Summary Card -->
+            <section class="kc-no-print bg-white dark:bg-[#141824] rounded-[14px] border border-[#E2E8F0] dark:border-slate-800 shadow-[0_1px_3px_rgba(15,23,42,0.04)] p-5">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                    <!-- Left: Optional Product Visual Gallery -->
+                    <div class="lg:col-span-3 space-y-2.5">
+                        <div class="h-32 w-full rounded-xl bg-[#F8FAFC] dark:bg-[#0f1320] border border-slate-200/80 dark:border-slate-800 flex items-center justify-center overflow-hidden p-3">
+                            @if (_galleryImages.Count > 0)
                             {
-                                <option value="@c.Id">@c.Name</option>
+                                var safeIdx = Math.Clamp(_selectedThumbIndex, 0, _galleryImages.Count - 1);
+                                <img src="@_galleryImages[safeIdx].Url"
+                                     alt="@_item.Name"
+                                     class="max-h-full max-w-full object-contain rounded" />
                             }
-                        </InputSelect>
-                        <ValidationMessage For="() => _form.CategoryIdStr" class="text-xs text-[#E11D48] mt-1" />
+                            else
+                            {
+                                <div class="flex flex-col items-center justify-center text-center gap-1.5 text-slate-400 dark:text-slate-500">
+                                    <svg class="w-8 h-8" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="m2.25 15.75 5.159-5.159a2.25 2.25 0 0 1 3.182 0l5.159 5.159m-1.5-1.5 1.409-1.409a2.25 2.25 0 0 1 3.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 0 0 1.5-1.5V6a1.5 1.5 0 0 0-1.5-1.5H3.75A1.5 1.5 0 0 0 2.25 6v12a1.5 1.5 0 0 0 1.5 1.5Zm10.5-11.25h.008v.008h-.008V8.25Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z" />
+                                    </svg>
+                                    <span class="text-[11px] font-medium">No image added</span>
+                                </div>
+                            }
+                        </div>
+
+                        <div class="flex items-center gap-2 flex-wrap">
+                            @for (var u = 0; u < _galleryImages.Count; u++)
+                            {
+                                var photoIdx = u;
+                                var imgItem = _galleryImages[photoIdx];
+                                var isActiveThumb = Math.Clamp(_selectedThumbIndex, 0, Math.Max(0, _galleryImages.Count - 1)) == photoIdx;
+                                <div class="relative group">
+                                    <button type="button"
+                                            aria-label="@($"Product image {photoIdx + 1}")"
+                                            class="w-10 h-10 rounded-lg overflow-hidden bg-[#F8FAFC] dark:bg-[#0f1320] transition-all cursor-pointer @(isActiveThumb ? "border-2 border-[#EA580C] ring-2 ring-[#EA580C]/15" : "border border-slate-200 dark:border-slate-700 hover:border-slate-300")"
+                                            @onclick="() => _selectedThumbIndex = photoIdx">
+                                        <img src="@imgItem.Url" alt="@_item.Name" class="w-full h-full object-cover" />
+                                    </button>
+                                    @if (AuthSession.HasPermission("product:manage"))
+                                    {
+                                        <button type="button"
+                                                title="Remove photo"
+                                                aria-label="Remove photo"
+                                                class="hidden group-hover:flex focus:flex absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-slate-900/85 hover:bg-[#E11D48] text-white text-[9px] items-center justify-center cursor-pointer"
+                                                @onclick="() => RemovePhoto(imgItem)">
+                                            ✕
+                                        </button>
+                                    }
+                                </div>
+                            }
+
+                            @if (AuthSession.HasPermission("product:manage"))
+                            {
+                                <label class="inline-flex items-center gap-1 px-2.5 h-10 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer transition-colors">
+                                    <InputFile OnChange="OnPhotoSelectedAsync" accept=".jpg,.jpeg,.png,.webp" class="sr-only" />
+                                    <span>+ Add Photo</span>
+                                </label>
+                            }
+                        </div>
                     </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Base UOM</label>
-                        <input disabled value="@(MasterData.Uoms.FirstOrDefault(u => u.Id == _item.BaseUomId)?.Code ?? $"UOM #{_item.BaseUomId}")"
-                               class="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900/60 text-sm font-mono text-slate-500 cursor-not-allowed" />
+
+                    <!-- Center: Name, SKU Pill, Active Badge & Scannable Barcode -->
+                    <div class="lg:col-span-5 flex flex-col justify-between space-y-3">
+                        <div>
+                            <h2 class="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-50 leading-snug">@_item.Name</h2>
+                            <div class="mt-2 flex flex-wrap items-center gap-2">
+                                <span class="px-2.5 py-0.5 rounded-full bg-orange-50 dark:bg-orange-500/15 border border-orange-200/80 dark:border-orange-500/30 font-mono text-xs font-semibold text-[#C2410C] dark:text-orange-300">
+                                    @_item.Sku
+                                </span>
+                                <StatusBadge Label="@(_item.IsActive ? "Active" : "Inactive")" />
+                            </div>
+                        </div>
+
+                        <div class="pt-1">
+                            <div class="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">Barcode</div>
+                            <div class="inline-flex flex-col items-center bg-white border border-slate-200/80 rounded-lg px-3 py-2 max-w-full">
+                                <svg viewBox="0 0 @barcodeBars.TotalWidth 42" class="h-10 w-full max-w-[230px]" role="img" aria-label="@($"Barcode {barcodeDisplay}")" preserveAspectRatio="none">
+                                    @foreach (var bar in barcodeBars.Bars)
+                                    {
+                                        <rect x="@bar.X" y="0" width="@bar.Width" height="42" fill="#0f172a" />
+                                    }
+                                </svg>
+                                <div class="mt-1 text-xs font-mono font-semibold tracking-[0.08em] text-slate-900">
+                                    @(string.IsNullOrWhiteSpace(_item.Barcode) ? $"{_item.Sku} (No EAN)" : _item.Barcode)
+                                </div>
+                            </div>
+                        </div>
                     </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Tracking Type</label>
-                        <input disabled value="@_item.TrackingType"
-                               class="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900/60 text-sm text-slate-500 cursor-not-allowed" />
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Reorder Level</label>
-                        <InputNumber @bind-Value="_form.ReorderLevel"
-                                     class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#4F46E5] focus:ring-[3px] focus:ring-[#4F46E5]/12 focus:outline-none" />
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Status</label>
-                        <div class="flex items-center justify-between px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0f1320]">
-                            <span class="text-sm font-medium text-slate-700 dark:text-slate-200">@(_form.IsActive ? "Active" : "Inactive")</span>
-                            <input type="checkbox" @bind="_form.IsActive" class="w-4 h-4 rounded border-slate-300 text-[#4F46E5] cursor-pointer" />
+
+                    <!-- Right: 2x2 KPI Mini-Tiles -->
+                    <div class="lg:col-span-4 grid grid-cols-2 gap-3">
+                        <div class="rounded-xl bg-[#F8FAFC] dark:bg-[#0f1320] border border-slate-200/75 dark:border-slate-800 p-3.5">
+                            <div class="text-xl font-bold text-slate-900 dark:text-slate-50 tabular-nums">@totalOnHand.ToString("#,##0")</div>
+                            <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">Stock on Hand</div>
+                        </div>
+                        <div class="rounded-xl bg-[#F8FAFC] dark:bg-[#0f1320] border border-slate-200/75 dark:border-slate-800 p-3.5">
+                            <div class="text-xl font-bold text-slate-900 dark:text-slate-50 tabular-nums">@totalAvailable.ToString("#,##0")</div>
+                            <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">Available</div>
+                        </div>
+                        <div class="rounded-xl bg-[#F8FAFC] dark:bg-[#0f1320] border border-slate-200/75 dark:border-slate-800 p-3.5">
+                            <div class="text-xl font-bold text-slate-900 dark:text-slate-50 tabular-nums">@totalReserved.ToString("#,##0")</div>
+                            <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">Allocated</div>
+                        </div>
+                        <div class="rounded-xl bg-[#F8FAFC] dark:bg-[#0f1320] border border-slate-200/75 dark:border-slate-800 p-3.5">
+                            <div class="text-xl font-bold text-slate-900 dark:text-slate-50 font-mono truncate">@(primaryLoc?.Code ?? "—")</div>
+                            <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">Primary Bin</div>
                         </div>
                     </div>
                 </div>
-                @if (!string.IsNullOrWhiteSpace(_error))
+            </section>
+
+            <!-- Navigation Tabs -->
+            <div class="kc-no-print flex items-center gap-6 border-b border-[#E2E8F0] dark:border-slate-800 text-xs font-medium overflow-x-auto" role="tablist">
+                @foreach (var tab in new[] { ("overview", "Overview"), ("inventory", "Inventory & Locations"), ("specs", "Specifications"), ("suppliers", "Suppliers") })
                 {
-                    <div class="p-3 rounded-lg bg-[#FFE4E6] dark:bg-rose-500/10 text-xs font-medium text-[#BE123C] dark:text-rose-400">@_error</div>
+                    var isTabActive = _activeTab == tab.Item1;
+                    <button type="button"
+                            role="tab"
+                            aria-selected="@isTabActive"
+                            class="pb-3 border-b-2 whitespace-nowrap transition-colors cursor-pointer @(isTabActive ? "border-[#EA580C] text-slate-900 dark:text-slate-100 font-semibold" : "border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200")"
+                            @onclick="() => SelectDetailTab(tab.Item1)">
+                        @tab.Item2
+                    </button>
                 }
-            </EditForm>
-        }
-    </BodyContent>
+            </div>
 
-    <FooterLeft>
-        <BackButton FallbackUrl="/products" />
-    </FooterLeft>
+            <!-- Tab Content -->
+            <div class="kc-no-print">
+                @if (_activeTab == "overview")
+                {
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                        <!-- Product Information Card -->
+                        <section class="bg-white dark:bg-[#141824] rounded-[14px] border border-[#E2E8F0] dark:border-slate-800 shadow-[0_1px_3px_rgba(15,23,42,0.04)] p-5">
+                            <h3 class="text-sm font-bold text-slate-900 dark:text-slate-50 mb-4">Product Information</h3>
+                            <dl class="space-y-3 text-xs">
+                                <div class="grid grid-cols-12 gap-2">
+                                    <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">Full Name</dt>
+                                    <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-medium">@_item.Name</dd>
+                                </div>
+                                <div class="grid grid-cols-12 gap-2">
+                                    <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">Category</dt>
+                                    <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-medium">@(cat?.Name ?? "Uncategorized")</dd>
+                                </div>
+                                <div class="grid grid-cols-12 gap-2">
+                                    <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">SKU Code</dt>
+                                    <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-mono font-semibold">@_item.Sku</dd>
+                                </div>
+                                <div class="grid grid-cols-12 gap-2">
+                                    <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">Base UOM</dt>
+                                    <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-medium">@(uom is not null ? $"{uom.Code.ToLowerInvariant()} ({uom.Name})" : $"UOM #{_item.BaseUomId}")</dd>
+                                </div>
+                                <div class="grid grid-cols-12 gap-2">
+                                    <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">Tracking Type</dt>
+                                    <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-medium">@FormatTrackingDescription(_item.TrackingType)</dd>
+                                </div>
+                                <div class="grid grid-cols-12 gap-2">
+                                    <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">Expiry / FEFO</dt>
+                                    <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-medium">@(_item.TrackingType == "BATCH" ? "FEFO Batch & Expiry Tracked" : "Standard (Non-Perishable)")</dd>
+                                </div>
+                            </dl>
+                        </section>
 
-    <FooterRight>
-        @if (Mode == "detail")
-        {
-            @if (AuthSession.HasPermission("product:manage"))
+                        <!-- Reorder & Storage Rules Card -->
+                        <section class="bg-white dark:bg-[#141824] rounded-[14px] border border-[#E2E8F0] dark:border-slate-800 shadow-[0_1px_3px_rgba(15,23,42,0.04)] p-5">
+                            <h3 class="text-sm font-bold text-slate-900 dark:text-slate-50 mb-4">Reorder &amp; Storage Rules</h3>
+                            <dl class="space-y-3 text-xs">
+                                <div class="grid grid-cols-12 gap-2">
+                                    <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">Reorder Level</dt>
+                                    <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-medium tabular-nums">@($"{_item.ReorderLevel:#,##0} units (Minimum)")</dd>
+                                </div>
+                                <div class="grid grid-cols-12 gap-2 items-center">
+                                    <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">Stock Status</dt>
+                                    <dd class="col-span-7">
+                                        @{
+                                            var stockLabel = totalOnHand <= 0 ? "Out of Stock" : totalAvailable <= _item.ReorderLevel ? "Low Stock" : "In Stock";
+                                        }
+                                        <StatusBadge Label="@stockLabel" />
+                                    </dd>
+                                </div>
+                                <div class="grid grid-cols-12 gap-2">
+                                    <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">Storage Zone</dt>
+                                    <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-medium">@(primaryZone is not null ? $"{primaryZone.Code} — {primaryZone.Name}" : "Unassigned")</dd>
+                                </div>
+                                <div class="grid grid-cols-12 gap-2">
+                                    <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">Default Location</dt>
+                                    <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-medium">@(primaryWh?.Name ?? "All Warehouses")</dd>
+                                </div>
+                                <div class="grid grid-cols-12 gap-2">
+                                    <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">Storage Condition</dt>
+                                    <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-medium">@GetStorageCondition(primaryZone?.ZoneType)</dd>
+                                </div>
+                                <div class="grid grid-cols-12 gap-2">
+                                    <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">Last Inventory Activity</dt>
+                                    <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-mono tabular-nums">@(lastMovement is not null ? lastMovement.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd") : _item.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd"))</dd>
+                                </div>
+                            </dl>
+                        </section>
+                    </div>
+                }
+                else if (_activeTab == "inventory")
+                {
+                    <section class="bg-white dark:bg-[#141824] rounded-[14px] border border-[#E2E8F0] dark:border-slate-800 shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
+                        <div class="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                            <h3 class="text-sm font-bold text-slate-900 dark:text-slate-50">Bin Stock Distribution</h3>
+                            <span class="text-xs text-slate-500 dark:text-slate-400 tabular-nums">@_balances.Count locations</span>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="sh-table">
+                                <thead>
+                                    <tr>
+                                        <th class="w-14">Sr.</th>
+                                        <th>Warehouse</th>
+                                        <th>Zone</th>
+                                        <th>Bin Code</th>
+                                        <th class="text-right">On Hand</th>
+                                        <th class="text-right">Allocated</th>
+                                        <th class="text-right">Available</th>
+                                        <th>Type</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @if (PagedBalances.Count == 0)
+                                    {
+                                        <tr><td colspan="8" class="py-10 text-center text-xs text-slate-400">No inventory currently stored for this SKU.</td></tr>
+                                    }
+                                    else
+                                    {
+                                        @for (var idx = 0; idx < PagedBalances.Count; idx++)
+                                        {
+                                            var b = PagedBalances[idx];
+                                            var sr = ((SafeInvPage - 1) * PageSize) + idx + 1;
+                                            var wh = MasterData.Warehouses.FirstOrDefault(w => w.Id == b.WarehouseId)?.Name ?? $"WH #{b.WarehouseId}";
+                                            var loc = MasterData.AllLocations.FirstOrDefault(l => l.Id == b.LocationId);
+                                            var zone = loc is not null ? MasterData.AllZones.FirstOrDefault(z => z.Id == loc.ZoneId)?.Name : null;
+                                            <tr>
+                                                <td class="font-mono text-xs text-slate-500 tabular-nums">@sr</td>
+                                                <td class="font-medium text-slate-900 dark:text-slate-100">@wh</td>
+                                                <td class="text-xs text-slate-600 dark:text-slate-300">@(zone ?? "—")</td>
+                                                <td class="font-mono text-xs font-semibold text-[#C2410C] dark:text-orange-400">@(loc?.Code ?? $"BIN #{b.LocationId}")</td>
+                                                <td class="text-right tabular-nums font-medium">@b.QtyOnHand.ToString("#,##0.##")</td>
+                                                <td class="text-right tabular-nums text-slate-500">@b.QtyReserved.ToString("#,##0.##")</td>
+                                                <td class="text-right tabular-nums font-semibold text-slate-900 dark:text-slate-100">@b.QtyAvailable.ToString("#,##0.##")</td>
+                                                <td><StatusBadge Label="@(loc?.IsPickable == true ? "Pickable" : "Bulk")" Tone="@(loc?.IsPickable == true ? "success" : "neutral")" ShowDot="false" /></td>
+                                            </tr>
+                                        }
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                        <PaginationBar CurrentPage="@SafeInvPage" TotalCount="@_balances.Count" PageSize="@PageSize" OnPageChanged="p => _invPage = p" />
+                    </section>
+                }
+                else if (_activeTab == "specs")
+                {
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-white dark:bg-[#141824] rounded-[14px] border border-[#E2E8F0] dark:border-slate-800 shadow-[0_1px_3px_rgba(15,23,42,0.04)] p-5">
+                        <DetailInfoTile Label="SKU Code" Value="@_item.Sku" Monospace="true" Icon="hash" />
+                        <DetailInfoTile Label="Barcode" Value="@_item.Barcode" EmptyText="No barcode" Monospace="true" Icon="barcode" />
+                        <DetailInfoTile Label="Category Path" Value="@(parentCat is not null && cat is not null ? $"{parentCat.Name} / {cat.Name}" : cat?.Name)" EmptyText="Uncategorized" Icon="tag" />
+                        <DetailInfoTile Label="Base UOM" Value="@(uom is not null ? $"{uom.Code} ({uom.Name})" : $"UOM #{_item.BaseUomId}")" Icon="box" />
+                        <DetailInfoTile Label="Tracking Policy" Value="@FormatTrackingDescription(_item.TrackingType)" Icon="shield" />
+                        <DetailInfoTile Label="Reorder Level" Value="@($"{_item.ReorderLevel:#,##0} units")" Icon="layers" />
+                        <DetailInfoTile Label="Created Date" Value="@_item.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd")" Icon="calendar" />
+                        <DetailInfoTile Label="Status" Icon="shield">
+                            <ValueContent><StatusBadge Label="@(_item.IsActive ? "Active" : "Inactive")" /></ValueContent>
+                        </DetailInfoTile>
+                    </div>
+                }
+                else
+                {
+                    <section class="bg-white dark:bg-[#141824] rounded-[14px] border border-[#E2E8F0] dark:border-slate-800 shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
+                        <div class="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                            <h3 class="text-sm font-bold text-slate-900 dark:text-slate-50">Procurement &amp; Supplier History</h3>
+                            <span class="text-xs text-slate-500 dark:text-slate-400 tabular-nums">@_productOrders.Count purchase orders</span>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="sh-table">
+                                <thead>
+                                    <tr>
+                                        <th class="w-14">Sr.</th>
+                                        <th>PO Number</th>
+                                        <th>Supplier</th>
+                                        <th>Warehouse</th>
+                                        <th>Expected Date</th>
+                                        <th class="text-right">Ordered Qty</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @if (PagedOrders.Count == 0)
+                                    {
+                                        <tr><td colspan="7" class="py-10 text-center text-xs text-slate-400">No purchase orders recorded for this SKU.</td></tr>
+                                    }
+                                    else
+                                    {
+                                        @for (var idx = 0; idx < PagedOrders.Count; idx++)
+                                        {
+                                            var po = PagedOrders[idx];
+                                            var sr = ((SafeSupPage - 1) * PageSize) + idx + 1;
+                                            var supName = MasterData.Suppliers.FirstOrDefault(s => s.Id == po.SupplierId)?.Name ?? $"Supplier #{po.SupplierId}";
+                                            var whName = MasterData.Warehouses.FirstOrDefault(w => w.Id == po.WarehouseId)?.Name ?? $"WH #{po.WarehouseId}";
+                                            var qty = po.Items.Where(i => i.ProductId == Id).Sum(i => i.OrderedQty);
+                                            var poStatus = ((EnumPurchaseOrderStatus)po.Status).ToString();
+                                            <tr>
+                                                <td class="font-mono text-xs text-slate-500 tabular-nums">@sr</td>
+                                                <td class="font-mono font-semibold text-xs text-[#C2410C] dark:text-orange-400">
+                                                    <button type="button" class="hover:underline cursor-pointer" @onclick='() => Nav.NavigateTo($"/inbound/purchase-orders/{po.Id}")'>@po.PoNumber</button>
+                                                </td>
+                                                <td class="font-medium text-slate-900 dark:text-slate-100">@supName</td>
+                                                <td class="text-xs text-slate-600 dark:text-slate-300">@whName</td>
+                                                <td class="text-xs font-mono text-slate-500 tabular-nums">@(po.ExpectedDate?.ToString("yyyy-MM-dd") ?? "—")</td>
+                                                <td class="text-right tabular-nums font-medium">@qty.ToString("#,##0.##")</td>
+                                                <td><StatusBadge Label="@poStatus" /></td>
+                                            </tr>
+                                        }
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                        <PaginationBar CurrentPage="@SafeSupPage" TotalCount="@_productOrders.Count" PageSize="@PageSize" OnPageChanged="p => _supPage = p" />
+                    </section>
+                }
+            </div>
+
+            <!-- Dedicated Bottom Footer Action Bar -->
+            <div class="kc-no-print rounded-[14px] border border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-[#0f1320] px-6 py-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex items-center gap-2 [&>*]:w-full sm:[&>*]:w-auto">
+                    <BackButton FallbackUrl="/products" />
+                </div>
+
+                <div class="flex flex-col sm:flex-row sm:items-center gap-2.5 [&>*]:w-full sm:[&>*]:w-auto">
+                    <button type="button"
+                            class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-white dark:bg-[#141824] border border-[#CBD5E1] dark:border-slate-700 text-xs font-semibold text-[#334155] dark:text-slate-200 hover:bg-[#F1F5F9] dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                            @onclick="() => _printModalOpen = true">
+                        <svg class="w-3.5 h-3.5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0110.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0l.229 2.523a1.125 1.125 0 01-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0021 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 00-1.913-.247M6.34 18H5.25A2.25 2.25 0 013 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 011.913-.247m10.5 0a48.536 48.536 0 00-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5zm-3 0h.008v.008H15V10.5z" />
+                        </svg>
+                        <span>Print Barcode</span>
+                    </button>
+
+                    @if (AuthSession.HasPermission("product:manage"))
+                    {
+                        <button type="button" @onclick='() => Nav.NavigateTo($"/products/{Id}/edit")'
+                                class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer">
+                            <svg class="w-3.5 h-3.5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
+                            </svg>
+                            <span>Edit</span>
+                        </button>
+
+                        <button type="button"
+                                class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                                @onclick="OpenDeleteModal">
+                            <svg class="w-3.5 h-3.5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                            </svg>
+                            <span>Delete</span>
+                        </button>
+                    }
+                </div>
+            </div>
+
+            <!-- Printable Barcode Preview Modal -->
+            @if (_printModalOpen)
             {
-                <a href="@($"/products/{Id}/edit")" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold shadow-xs transition-colors"><span>Edit</span></a>
-                <button type="button" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer" @onclick="OpenDeleteModal"><span>Delete</span></button>
+                <div class="fixed inset-0 z-50 flex items-center justify-center px-4 bg-slate-950/50 backdrop-blur-xs"
+                     role="dialog"
+                     aria-modal="true"
+                     aria-labelledby="barcode-print-title"
+                     @onclick="() => _printModalOpen = false">
+                    <div class="w-full max-w-sm bg-white dark:bg-[#141824] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-4"
+                         @onclick:stopPropagation="true">
+                        <div class="kc-no-print flex items-center justify-between">
+                            <h3 id="barcode-print-title" class="text-sm font-bold text-slate-900 dark:text-slate-50">Print Barcode Label</h3>
+                            <button type="button" aria-label="Close" class="text-slate-400 hover:text-slate-700 cursor-pointer" @onclick="() => _printModalOpen = false">✕</button>
+                        </div>
+
+                        <div class="bg-white border border-slate-200 rounded-xl p-5 text-center space-y-2">
+                            <div class="text-xs font-bold text-slate-900 truncate">@_item.Name</div>
+                            <div class="text-[11px] font-mono font-semibold text-[#C2410C]">@_item.Sku</div>
+                            <svg viewBox="0 0 @barcodeBars.TotalWidth 52" class="h-14 w-full max-w-[240px] mx-auto" role="img" aria-label="@($"Printable barcode {barcodeDisplay}")">
+                                @foreach (var bar in barcodeBars.Bars)
+                                {
+                                    <rect x="@bar.X" y="0" width="@bar.Width" height="52" fill="#0f172a" />
+                                }
+                            </svg>
+                            <div class="text-xs font-mono font-semibold tracking-[0.12em] text-slate-900">@barcodeDisplay</div>
+                        </div>
+
+                        <div class="kc-no-print flex items-center justify-end gap-2">
+                            <button type="button"
+                                    class="px-4 py-2 rounded-lg bg-white dark:bg-[#0f1320] border border-[#CBD5E1] dark:border-slate-700 text-xs font-semibold text-[#334155] dark:text-slate-200 hover:bg-[#F1F5F9] dark:hover:bg-slate-800 cursor-pointer"
+                                    @onclick="() => _printModalOpen = false">
+                                Close
+                            </button>
+                            <button type="button"
+                                    class="px-4 py-2 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold shadow-xs cursor-pointer"
+                                    @onclick="PrintBarcodeAsync">
+                                Print Label
+                            </button>
+                        </div>
+                    </div>
+                </div>
             }
         }
-        else if (Mode == "edit")
-        {
+    </div>
+}
+else
+{
+    <EntityCardShell PageTitle="@PageHeading"
+                     Subtitle="@PageSubtitle"
+                     IsLoading="@_loading"
+                     NotFound="@(_item is null)"
+                     NotFoundMessage="Product not found."
+                     BackUrl="/products"
+                     IsEditing="true"
+                     AvatarText="SK"
+                     EntityTitle="@(_item?.Name ?? "")"
+                     CodeBadge="@(_item?.Sku)"
+                     StatusLabel="@(_item is not null ? (_item.IsActive ? "Active" : "Inactive") : null)">
+        <BodyContent>
+            @if (_item is not null)
+            {
+                <EditForm id="prod-edit-form" Model="_form" OnValidSubmit="SaveAsync" class="space-y-5">
+                    <DataAnnotationsValidator />
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-[1.15rem]">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">SKU <span class="text-[#E11D48]">*</span></label>
+                            <InputText @bind-Value="_form.Sku"
+                                       class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm font-mono uppercase text-slate-900 dark:text-slate-100 focus:border-[#EA580C] focus:ring-[3px] focus:ring-[#EA580C]/15 focus:outline-none" />
+                            <ValidationMessage For="() => _form.Sku" class="text-xs text-[#E11D48] mt-1" />
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Product Name <span class="text-[#E11D48]">*</span></label>
+                            <InputText @bind-Value="_form.Name"
+                                       class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#EA580C] focus:ring-[3px] focus:ring-[#EA580C]/15 focus:outline-none" />
+                            <ValidationMessage For="() => _form.Name" class="text-xs text-[#E11D48] mt-1" />
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Barcode</label>
+                            <InputText @bind-Value="_form.Barcode"
+                                       class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm font-mono text-slate-900 dark:text-slate-100 focus:border-[#EA580C] focus:ring-[3px] focus:ring-[#EA580C]/15 focus:outline-none" />
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Product Category <span class="text-[#E11D48]">*</span></label>
+                            <InputSelect @bind-Value="_form.CategoryIdStr"
+                                         class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#EA580C] focus:ring-[3px] focus:ring-[#EA580C]/15 focus:outline-none">
+                                <option value="">-- Select Product Category --</option>
+                                @foreach (var c in MasterData.Categories)
+                                {
+                                    <option value="@c.Id">@c.Name</option>
+                                }
+                            </InputSelect>
+                            <ValidationMessage For="() => _form.CategoryIdStr" class="text-xs text-[#E11D48] mt-1" />
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Base UOM <span class="text-[#E11D48]">*</span></label>
+                            <InputSelect @bind-Value="_form.BaseUomId"
+                                         class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#EA580C] focus:ring-[3px] focus:ring-[#EA580C]/15 focus:outline-none">
+                                @foreach (var u in MasterData.Uoms)
+                                {
+                                    <option value="@u.Id">@u.Code - @u.Name</option>
+                                }
+                            </InputSelect>
+                            <ValidationMessage For="() => _form.BaseUomId" class="text-xs text-[#E11D48] mt-1" />
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Tracking Type <span class="text-[#E11D48]">*</span></label>
+                            <InputSelect @bind-Value="_form.TrackingType"
+                                         class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#EA580C] focus:ring-[3px] focus:ring-[#EA580C]/15 focus:outline-none">
+                                <option value="NONE">Standard (NONE)</option>
+                                <option value="BATCH">Batch / FEFO (BATCH)</option>
+                                <option value="SERIAL">Serial Number (SERIAL)</option>
+                            </InputSelect>
+                            <ValidationMessage For="() => _form.TrackingType" class="text-xs text-[#E11D48] mt-1" />
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Reorder Level</label>
+                            <InputNumber @bind-Value="_form.ReorderLevel"
+                                         class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#EA580C] focus:ring-[3px] focus:ring-[#EA580C]/15 focus:outline-none" />
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Status</label>
+                            <div class="flex items-center justify-between px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0f1320]">
+                                <span class="text-sm font-medium text-slate-700 dark:text-slate-200">@(_form.IsActive ? "Active" : "Inactive")</span>
+                                <input type="checkbox" @bind="_form.IsActive" class="w-4 h-4 rounded border-slate-300 text-[#EA580C] cursor-pointer" />
+                            </div>
+                        </div>
+                        <div class="sm:col-span-2">
+                            <div class="flex items-center justify-between mb-1.5">
+                                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Product Images <span class="font-normal text-slate-400">(Optional)</span></label>
+                                <span class="text-[11px] text-slate-400">PNG, JPG, WebP up to 2 MB</span>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2.5 p-3 rounded-lg border border-dashed border-[#CBD5E1] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0f1320]">
+                                @foreach (var imgItem in _galleryImages)
+                                {
+                                    <div class="relative w-14 h-14 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#141824]">
+                                        <img src="@imgItem.Url" alt="@_item.Name" class="w-full h-full object-cover" />
+                                        <button type="button"
+                                                aria-label="Remove product image"
+                                                class="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-slate-900/75 text-white text-[10px] flex items-center justify-center hover:bg-[#E11D48] cursor-pointer"
+                                                @onclick="() => RemovePhoto(imgItem)">
+                                            ✕
+                                        </button>
+                                    </div>
+                                }
+                                <label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#141824] hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer transition-colors">
+                                    <InputFile OnChange="OnPhotoSelectedAsync" accept=".jpg,.jpeg,.png,.webp" class="sr-only" />
+                                    <span>+ Add Image</span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(_error))
+                    {
+                        <div class="p-3 rounded-lg bg-[#FFE4E6] dark:bg-rose-500/10 text-xs font-medium text-[#BE123C] dark:text-rose-400">@_error</div>
+                    }
+                </EditForm>
+            }
+        </BodyContent>
+
+        <FooterLeft>
+            <BackButton FallbackUrl="/products" />
+        </FooterLeft>
+
+        <FooterRight>
             @if (AuthSession.HasPermission("product:manage"))
             {
-                <button type="button" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer" @onclick="OpenDeleteModal"><span>Delete</span></button>
+                <button type="button"
+                        class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                        @onclick="OpenDeleteModal">
+                    <span>Delete</span>
+                </button>
             }
             <button type="submit" form="prod-edit-form" disabled="@_busy"
-                    class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-60 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer">
+                    class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] disabled:opacity-60 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer">
                 <span>@(_busy ? "Saving..." : "Save Changes")</span>
             </button>
-        }
-    </FooterRight>
-</EntityCardShell>
+        </FooterRight>
+    </EntityCardShell>
+}
 
 <ConfirmDeleteModal IsOpen="@_deleteModalOpen"
                     Title="Delete Product"
-                    Message="@($"Are you sure you want to delete {_item?.Name} ({_item?.Sku})? This action cannot be undone.")"
+                    Message="@($"Delete product \"{_item?.Name}\"?")"
                     ErrorMessage="@_deleteError"
                     IsBusy="@_busy"
                     OnCancel="CloseDeleteModal"
                     OnConfirm="DeleteAsync" />
 
 @code {
+    private const int PageSize = 5;
+
     [Parameter] public int Id { get; set; }
-    private string Mode => Nav.ToBaseRelativePath(Nav.Uri).Trim('/').ToLowerInvariant() switch
+
+    private string Mode => Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].Trim('/').ToLowerInvariant() switch
     {
         var p when p.EndsWith("/edit") => "edit",
         _ => "detail"
@@ -154,10 +641,37 @@
     private bool _loading = true;
     private bool _busy;
     private bool _deleteModalOpen;
+    private bool _printModalOpen;
     private string? _error;
     private string? _deleteError;
+    private string _activeTab = "overview";
+    private int _selectedThumbIndex;
+    private int _invPage = 1;
+    private int _supPage = 1;
+
     private ProductResponse? _item;
+    private List<InventoryBalanceResponse> _balances = [];
+    private List<StockMovementResponse> _movements = [];
+    private List<PurchaseOrderResponse> _productOrders = [];
+    private List<ProductGalleryItem> _galleryImages = [];
     private ProductFormModel _form = new();
+
+    private int SafeInvPage => Math.Clamp(_invPage, 1, Math.Max(1, (int)Math.Ceiling(_balances.Count / (double)PageSize)));
+    private List<InventoryBalanceResponse> PagedBalances => _balances.Skip((SafeInvPage - 1) * PageSize).Take(PageSize).ToList();
+
+    private int SafeSupPage => Math.Clamp(_supPage, 1, Math.Max(1, (int)Math.Ceiling(_productOrders.Count / (double)PageSize)));
+    private List<PurchaseOrderResponse> PagedOrders => _productOrders.Skip((SafeSupPage - 1) * PageSize).Take(PageSize).ToList();
+
+    protected override void OnInitialized() => Nav.LocationChanged += HandleLocationChanged;
+
+    private void HandleLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        _error = null;
+        _printModalOpen = false;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose() => Nav.LocationChanged -= HandleLocationChanged;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -167,19 +681,106 @@
         {
             await MasterData.EnsureLoadedAsync();
             _item = MasterData.Products.FirstOrDefault(p => p.Id == Id);
+
             if (_item is not null)
             {
+                _galleryImages = ProductImages.GetCustomImages(Id).ToList();
+                _selectedThumbIndex = 0;
                 _form = new ProductFormModel
                 {
+                    Sku = _item.Sku,
                     Name = _item.Name,
                     Barcode = _item.Barcode ?? string.Empty,
                     CategoryIdStr = _item.CategoryId?.ToString() ?? string.Empty,
+                    BaseUomId = _item.BaseUomId,
+                    TrackingType = _item.TrackingType,
                     ReorderLevel = _item.ReorderLevel,
                     IsActive = _item.IsActive
                 };
+
+                await LoadTelemetryAsync();
             }
         }
         finally { _loading = false; }
+    }
+
+    private async Task LoadTelemetryAsync()
+    {
+        if (AuthSession.HasPermission("inventory:view"))
+        {
+            var balRes = await WmsApi.GetBalancesAsync(null, 200);
+            _balances = balRes.IsSuccess && balRes.Data is not null
+                ? balRes.Data.Items.Where(b => b.ProductId == Id).ToList()
+                : [];
+        }
+
+        if (AuthSession.HasPermission("inventory:ledger"))
+        {
+            var movRes = await WmsApi.GetRecentMovementsAsync(null, 100);
+            _movements = movRes.IsSuccess && movRes.Data is not null
+                ? movRes.Data.Items.Where(m => m.ProductId == Id).ToList()
+                : [];
+        }
+
+        if (AuthSession.HasPermission("po:view"))
+        {
+            var poRes = await WmsApi.GetPurchaseOrdersAsync(null);
+            _productOrders = poRes.IsSuccess && poRes.Data is not null
+                ? poRes.Data.Items.Where(po => po.Items.Any(i => i.ProductId == Id)).ToList()
+                : [];
+        }
+    }
+
+    private void SelectDetailTab(string tab)
+    {
+        _activeTab = tab;
+        _invPage = 1;
+        _supPage = 1;
+    }
+
+    private async Task OnPhotoSelectedAsync(InputFileChangeEventArgs e)
+    {
+        var file = e.File;
+        if (file is null) return;
+        if (!ProductImageService.IsAllowedImage(file))
+        {
+            Toast.Show("Please select a PNG, JPG, or WebP image up to 2 MB.", "error");
+            return;
+        }
+
+        var saved = await ProductImages.SaveUploadAsync(Id, file);
+        if (saved is not null)
+        {
+            _galleryImages = ProductImages.GetCustomImages(Id).ToList();
+            _selectedThumbIndex = Math.Max(0, _galleryImages.Count - 1);
+            Toast.Show("Product photo saved.");
+        }
+        else
+        {
+            Toast.Show("Unable to save product image.", "error");
+        }
+    }
+
+    private void RemovePhoto(ProductGalleryItem item)
+    {
+        if (ProductImages.DeleteCustomImage(Id, item.FileName))
+        {
+            _galleryImages = ProductImages.GetCustomImages(Id).ToList();
+            _selectedThumbIndex = _galleryImages.Count == 0 ? 0 : Math.Clamp(_selectedThumbIndex, 0, _galleryImages.Count - 1);
+            Toast.Show("Product photo removed.");
+        }
+    }
+
+    private async Task PrintBarcodeAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("wmsSidebar.printWindow");
+        }
+        catch
+        {
+            Toast.Show("Unable to open browser print dialog.", "error");
+        }
     }
 
     private async Task SaveAsync()
@@ -190,9 +791,12 @@
         {
             var res = await WmsApi.UpdateProductAsync(Id, new UpdateProductRequest
             {
+                Sku = _form.Sku.Trim().ToUpperInvariant(),
                 Name = _form.Name.Trim(),
                 Barcode = string.IsNullOrWhiteSpace(_form.Barcode) ? null : _form.Barcode.Trim(),
                 CategoryId = int.TryParse(_form.CategoryIdStr, out var cid) ? cid : null,
+                BaseUomId = _form.BaseUomId,
+                TrackingType = _form.TrackingType,
                 ReorderLevel = _form.ReorderLevel,
                 IsActive = _form.IsActive
             });
@@ -230,6 +834,7 @@
             if (res.IsSuccess)
             {
                 _deleteModalOpen = false;
+                ProductImages.DeleteAllForProduct(Id);
                 await MasterData.RefreshCatalogAsync();
                 Toast.Show("Product deleted.");
                 Nav.NavigateTo("/products");
@@ -239,13 +844,35 @@
         finally { _busy = false; }
     }
 
+    private static string FormatTrackingDescription(string trackingType) => trackingType.ToUpperInvariant() switch
+    {
+        "SERIAL" => "Serial Number (SERIAL) Tracking",
+        "BATCH" => "Batch / Lot FEFO (BATCH) Tracking",
+        _ => "Standard Quantity (NONE)"
+    };
+
+    private static string GetStorageCondition(string? zoneType) => (zoneType ?? "").ToUpperInvariant() switch
+    {
+        "COLD" => "Cold Chain (2°C – 8°C)",
+        "QUARANTINE" => "Quarantine / Restricted Hold",
+        "RECEIVING" => "Inbound Staging Area",
+        "SHIPPING" => "Fast-Pick Dispatch Rack",
+        _ => "Ambient / Dry"
+    };
+
     private sealed class ProductFormModel
     {
+        [Required(ErrorMessage = "SKU is required.")]
+        public string Sku { get; set; } = string.Empty;
         [Required(ErrorMessage = "Product name is required.")]
         public string Name { get; set; } = string.Empty;
         public string Barcode { get; set; } = string.Empty;
         [Required(ErrorMessage = "Product category is required.")]
         public string CategoryIdStr { get; set; } = string.Empty;
+        [Range(1, int.MaxValue, ErrorMessage = "Base UOM is required.")]
+        public int BaseUomId { get; set; }
+        [Required(ErrorMessage = "Tracking type is required.")]
+        public string TrackingType { get; set; } = "NONE";
         public decimal ReorderLevel { get; set; }
         public bool IsActive { get; set; } = true;
     }

@@ -16,20 +16,40 @@
 
 <PageTitle>Locations &amp; Bin Map · KargoCore</PageTitle>
 
-<div class="space-y-5">
+<div class="kc-no-print space-y-5">
+    @{
+        var allBins = FilteredLocations;
+        var totalBins = allBins.Count;
+        var occupiedCount = allBins.Count(l => GetBinState(l) == "Occupied");
+        var availableCount = allBins.Count(l => GetBinState(l) == "Available");
+        var reservedCount = allBins.Count(l => GetBinState(l) == "Reserved");
+        var blockedCount = allBins.Count(l => GetBinState(l) == "Blocked");
+
+        var filteredBinIds = allBins.Select(l => l.Id).ToHashSet();
+        var storedUnits = _balances.Where(b => filteredBinIds.Contains(b.LocationId)).Sum(b => b.QtyOnHand);
+        var totalCapUnits = totalBins * 1000m;
+        var capPct = totalCapUnits > 0
+            ? Math.Clamp(Math.Round((double)(storedUnits * 100m / totalCapUnits), 1), 0, 100)
+            : 0.0;
+        var freeUnits = Math.Max(0m, totalCapUnits - storedUnits);
+        var availPct = totalBins > 0 ? Math.Round(availableCount * 100.0 / totalBins, 1) : 0.0;
+        var activeRacks = allBins.Select(l => $"{l.Aisle}:{l.Rack}").Distinct().Count();
+    }
+
+    <!-- Page Header -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
             <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50">Locations &amp; Bin Map</h1>
             <p class="text-[13px] text-slate-500 dark:text-slate-400 mt-0.5">
-                Real-time visual floor layout, bin occupancy, and storage location tracking.
+                @($"Showing {AisleGroups.Count} {(AisleGroups.Count == 1 ? "Aisle" : "Aisles")} • {totalBins} {(totalBins == 1 ? "Bin" : "Bins")} • Interactive Digital Floor Plan")
             </p>
         </div>
 
         <div class="flex items-center gap-2.5">
             <button type="button"
-                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-[#141824] border border-slate-200 dark:border-slate-700/80 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white dark:bg-[#141824] border border-[#CBD5E1] dark:border-slate-700 text-xs font-semibold text-[#334155] dark:text-slate-200 hover:bg-[#F1F5F9] dark:hover:bg-slate-800 transition-colors cursor-pointer"
                     @onclick="ExportMapCsvAsync">
-                <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <svg class="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
                 </svg>
                 <span>Export Map</span>
@@ -37,29 +57,124 @@
 
             <button type="button"
                     disabled="@(!AuthSession.HasPermission("location:manage"))"
-                    class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-50 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                    class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] disabled:opacity-50 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
                     @onclick='() => Nav.NavigateTo("/locations/create")'>
                 <span>+ Add Location</span>
             </button>
         </div>
     </div>
 
+    <!-- 4 KPI Cards Row -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <!-- Card 1: Capacity Utilization -->
+        <div class="bg-white dark:bg-[#141824] rounded-[14px] border border-[#E2E8F0] dark:border-slate-800 shadow-[0_1px_3px_rgba(15,23,42,0.04)] px-4 py-3.5 flex items-center gap-3.5">
+            <div class="relative w-12 h-12 shrink-0 flex items-center justify-center">
+                <svg viewBox="0 0 36 36" class="w-12 h-12 -rotate-90" aria-hidden="true">
+                    <circle cx="18" cy="18" r="14.5" fill="none" stroke="currentColor" stroke-width="3.5" class="text-slate-100 dark:text-slate-800" />
+                    <circle cx="18" cy="18" r="14.5" fill="none" stroke="#EA580C" stroke-width="3.5" stroke-linecap="round"
+                            stroke-dasharray="@($"{capPct.ToString("0.0", CultureInfo.InvariantCulture)} 100")" pathLength="100" />
+                </svg>
+            </div>
+            <div class="min-w-0">
+                <div class="text-xs font-medium text-slate-500 dark:text-slate-400">Capacity Utilization</div>
+                <div class="text-lg font-bold text-slate-900 dark:text-slate-50 tabular-nums leading-tight mt-0.5">@($"{capPct:0.0}%")</div>
+                <div class="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums truncate mt-0.5">@($"{storedUnits:#,##0} / {totalCapUnits:#,##0} units · {freeUnits:#,##0} free")</div>
+            </div>
+        </div>
+
+        <!-- Card 2: Total Locations -->
+        <div class="bg-white dark:bg-[#141824] rounded-[14px] border border-[#E2E8F0] dark:border-slate-800 shadow-[0_1px_3px_rgba(15,23,42,0.04)] px-4 py-3.5 flex items-center gap-3.5">
+            <div class="w-10 h-10 rounded-xl bg-[#FFF7ED] dark:bg-orange-500/15 border border-[#FED7AA] dark:border-orange-500/30 text-[#EA580C] dark:text-orange-400 flex items-center justify-center shrink-0">
+                <svg class="w-5 h-5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" />
+                </svg>
+            </div>
+            <div class="min-w-0">
+                <div class="text-xs font-medium text-slate-500 dark:text-slate-400">Total Locations</div>
+                <div class="text-lg font-bold text-slate-900 dark:text-slate-50 tabular-nums leading-tight mt-0.5">@($"{totalBins} {(totalBins == 1 ? "Bin" : "Bins")}")</div>
+                <div class="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums truncate mt-0.5">@($"{AisleGroups.Count} {(AisleGroups.Count == 1 ? "Aisle" : "Aisles")} • {activeRacks} {(activeRacks == 1 ? "Active Rack" : "Active Racks")}")</div>
+            </div>
+        </div>
+
+        <!-- Card 3: Available Bins -->
+        <div class="bg-white dark:bg-[#141824] rounded-[14px] border border-[#E2E8F0] dark:border-slate-800 shadow-[0_1px_3px_rgba(15,23,42,0.04)] px-4 py-3.5 flex items-center gap-3.5">
+            <div class="w-10 h-10 rounded-full bg-[#DCFCE7] dark:bg-emerald-500/15 text-[#15803D] dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <svg class="w-5 h-5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+            </div>
+            <div class="min-w-0">
+                <div class="text-xs font-medium text-slate-500 dark:text-slate-400">Available Bins</div>
+                <div class="text-lg font-bold text-slate-900 dark:text-slate-50 tabular-nums leading-tight mt-0.5">@($"{availableCount} {(availableCount == 1 ? "Bin" : "Bins")}")</div>
+                <div class="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums truncate mt-0.5">@($"{availPct:0.0}% of total capacity available")</div>
+            </div>
+        </div>
+
+        <!-- Card 4: Status Alerts -->
+        <div class="bg-white dark:bg-[#141824] rounded-[14px] border border-[#E2E8F0] dark:border-slate-800 shadow-[0_1px_3px_rgba(15,23,42,0.04)] px-4 py-3.5 flex items-center gap-3.5">
+            <div class="w-10 h-10 rounded-full bg-[#FFE4E6] dark:bg-rose-500/15 text-[#E11D48] dark:text-rose-400 flex items-center justify-center shrink-0">
+                <svg class="w-5 h-5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+                </svg>
+            </div>
+            <div class="min-w-0">
+                <div class="text-xs font-medium text-slate-500 dark:text-slate-400">Status Alerts</div>
+                <div class="flex flex-wrap items-center gap-1.5 mt-1">
+                    <span class="px-2 py-0.5 rounded-full bg-[#FFE4E6] dark:bg-rose-500/15 text-[#BE123C] dark:text-rose-300 text-xs font-semibold tabular-nums">
+                        @($"{blockedCount} Blocked")
+                    </span>
+                    <span class="px-2 py-0.5 rounded-full bg-[#FEF3C7] dark:bg-amber-500/15 text-[#B45309] dark:text-amber-300 text-xs font-semibold tabular-nums">
+                        @($"{reservedCount} Reserved")
+                    </span>
+                </div>
+                <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-1">Maintenance / Hold status</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Controls & Status Legend Toolbar -->
     <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-2.5">
-            <div class="inline-flex p-0.5 rounded-lg bg-white dark:bg-[#141824] border border-slate-200 dark:border-slate-800 shadow-hairline">
+        <div class="flex flex-wrap items-center gap-2">
+            <!-- View Mode Switcher -->
+            <div class="inline-flex p-0.5 rounded-lg bg-white dark:bg-[#141824] border border-[#E2E8F0] dark:border-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
                 <button type="button"
-                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer transition-colors @(_viewMode == "map" ? "bg-indigo-600 text-white shadow-xs" : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100")"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer @(_viewMode == "map" ? "bg-[#EA580C] text-white shadow-xs" : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100")"
                         @onclick='() => _viewMode = "map"'>
+                    <svg class="w-3.5 h-3.5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" />
+                    </svg>
                     <span>Visual Bin Map</span>
                 </button>
                 <button type="button"
-                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer transition-colors @(_viewMode == "list" ? "bg-indigo-600 text-white shadow-xs" : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100")"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer @(_viewMode == "list" ? "bg-[#EA580C] text-white shadow-xs" : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100")"
                         @onclick='() => _viewMode = "list"'>
+                    <svg class="w-3.5 h-3.5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 6.75h12M8.25 12h12m-12 5.25h12M3.75 6.75h.007v.008H3.75V6.75zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zM3.75 12h.007v.008H3.75V12zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm-.375 5.25h.007v.008H3.75v-.008zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
+                    </svg>
                     <span>List View</span>
                 </button>
             </div>
 
-            <select class="px-3 py-1.5 rounded-lg bg-white dark:bg-[#141824] border border-slate-200 dark:border-slate-700/80 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
+            <!-- Map Overlay Modes -->
+            @if (_viewMode == "map")
+            {
+                <div class="inline-flex p-0.5 rounded-lg bg-white dark:bg-[#141824] border border-[#E2E8F0] dark:border-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+                    @foreach (var modeItem in new[] { ("heatmap", "Occupancy Heatmap"), ("category", "Category View"), ("zone", "Zone Overlay") })
+                    {
+                        var overlayKey = modeItem.Item1;
+                        var activeOverlay = _mapOverlay == overlayKey;
+                        <button type="button"
+                                class="px-2.5 py-1.5 rounded-md text-xs transition-colors cursor-pointer @(activeOverlay ? "bg-[#FFF7ED] dark:bg-orange-500/15 text-[#C2410C] dark:text-orange-300 font-semibold border border-[#FED7AA] dark:border-orange-500/30" : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 font-medium")"
+                                @onclick="() => _mapOverlay = overlayKey">
+                            @modeItem.Item2
+                        </button>
+                    }
+                </div>
+            }
+
+            <!-- Warehouse & Zone Selectors -->
+            <select aria-label="Select warehouse"
+                    class="px-3 py-1.5 rounded-lg bg-white dark:bg-[#141824] border border-[#E2E8F0] dark:border-slate-700/80 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer focus:border-[#EA580C] focus:outline-none"
                     @bind="_selectedWarehouseId"
                     @bind:after="LoadWarehouseDataAsync">
                 @foreach (var wh in _warehouses)
@@ -68,8 +183,10 @@
                 }
             </select>
 
-            <select class="px-3 py-1.5 rounded-lg bg-white dark:bg-[#141824] border border-slate-200 dark:border-slate-700/80 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
-                    @bind="_selectedZoneId">
+            <select aria-label="Filter by zone"
+                    class="px-3 py-1.5 rounded-lg bg-white dark:bg-[#141824] border border-[#E2E8F0] dark:border-slate-700/80 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer focus:border-[#EA580C] focus:outline-none"
+                    @bind="_selectedZoneId"
+                    @bind:after="() => _page = 1">
                 <option value="0">All Zones (@_zones.Count)</option>
                 @foreach (var z in _zones)
                 {
@@ -78,102 +195,248 @@
             </select>
         </div>
 
-        <div class="flex flex-wrap items-center gap-4 text-xs text-slate-600 dark:text-slate-400">
-            <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-indigo-500"></span>Occupied</span>
-            <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>Available</span>
-            <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-500"></span>Reserved</span>
-            <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-rose-500"></span>Blocked</span>
+        <!-- Live Interactive Status Legend -->
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+            @foreach (var legend in new[]
+            {
+                ("Occupied", occupiedCount, "bg-[#EA580C]"),
+                ("Available", availableCount, "bg-emerald-500"),
+                ("Reserved", reservedCount, "bg-amber-500"),
+                ("Blocked", blockedCount, "bg-[#E11D48]")
+            })
+            {
+                var legendKey = legend.Item1;
+                var isLegendActive = _statusFilter == legendKey;
+                <button type="button"
+                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full transition-colors cursor-pointer @(isLegendActive ? "bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 font-semibold" : "text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-[#141824]")"
+                        @onclick="() => ToggleStatusFilter(legendKey)">
+                    <span class="w-2 h-2 rounded-full @legend.Item3" aria-hidden="true"></span>
+                    <span class="tabular-nums">@($"{legendKey} ({legend.Item2})")</span>
+                </button>
+            }
         </div>
     </div>
 
+    <!-- Main Split Area: Floor Map / List (Left) + Bin Inspector (Right) -->
     <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-        <section class="xl:col-span-8 bg-white dark:bg-[#141824] rounded-xl border border-slate-200/80 dark:border-slate-800/80 p-5 shadow-hairline">
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-                <div>
-                    <h2 class="text-[15px] font-bold text-slate-900 dark:text-slate-50">@SelectedZoneHeader</h2>
-                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        Showing @AisleGroups.Count Aisles • @FilteredLocations.Count Total Bins • @OccupiedPercentage.ToString("0.0")% Occupied
-                    </p>
-                </div>
-            </div>
-
+        <section class="xl:col-span-8 bg-white dark:bg-[#141824] rounded-[14px] border border-[#E2E8F0] dark:border-slate-800 shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
             @if (_loading)
             {
-                <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 animate-pulse py-4">
-                    @for (var i = 0; i < 10; i++)
-                    {
-                        <div class="h-14 rounded-lg bg-slate-100 dark:bg-slate-800"></div>
-                    }
+                <div class="p-6 space-y-4 animate-pulse">
+                    <div class="h-10 rounded-lg bg-slate-100 dark:bg-slate-800"></div>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        @for (var i = 0; i < 8; i++)
+                        {
+                            <div class="h-16 rounded-lg bg-slate-100 dark:bg-slate-800"></div>
+                        }
+                    </div>
                 </div>
             }
-            else if (FilteredLocations.Count == 0)
+            else if (DisplayedLocations.Count == 0)
             {
-                <div class="py-12 text-center text-xs text-slate-400">
-                    No bin locations found in this zone.
+                <div class="p-12 text-center space-y-3">
+                    <p class="text-xs font-medium text-slate-600 dark:text-slate-300">No bin locations match your current warehouse or filter settings.</p>
+                    <div class="flex items-center justify-center gap-2">
+                        @if (!string.IsNullOrEmpty(_statusFilter) || _selectedZoneId != 0)
+                        {
+                            <button type="button"
+                                    class="px-3.5 py-1.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                                    @onclick="ResetFilters">
+                                Reset Filters
+                            </button>
+                        }
+                        @if (AuthSession.HasPermission("location:manage"))
+                        {
+                            <button type="button"
+                                    class="px-3.5 py-1.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer"
+                                    @onclick='() => Nav.NavigateTo("/locations/create")'>
+                                + Add Location
+                            </button>
+                        }
+                    </div>
                 </div>
             }
             else if (_viewMode == "map")
             {
-                <div class="space-y-5">
-                    @foreach (var aisleGrp in AisleGroups)
+                var dockBins = DisplayedLocations.Where(IsDockLocation).ToList();
+                var dockIds = dockBins.Select(d => d.Id).ToHashSet();
+                var zoneGroups = DisplayedLocations
+                    .Where(l => !dockIds.Contains(l.Id))
+                    .GroupBy(l => l.ZoneId)
+                    .Select(g => new
                     {
-                        <div class="space-y-2.5">
-                            <div class="px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-[#0f1320] border border-slate-100 dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300">
-                                Aisle @aisleGrp.Key — @(aisleGrp.FirstOrDefault()?.IsPickable == true ? "High-Bay Racking" : "Bulk Storage & Picking")
-                            </div>
+                        ZoneId = g.Key,
+                        Zone = _zones.FirstOrDefault(z => z.Id == g.Key),
+                        Bins = g.OrderBy(x => x.Aisle).ThenBy(x => x.Code).ToList()
+                    })
+                    .OrderBy(g => g.Zone?.Code ?? string.Empty)
+                    .ToList();
 
-                            <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2">
-                                @foreach (var loc in aisleGrp)
+                <!-- Top Blueprint Controls Bar -->
+                <div class="px-4 py-2.5 border-b border-slate-100 dark:border-slate-800 bg-[#F8FAFC] dark:bg-[#0f1320] flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5">
+                        <button type="button"
+                                title="Zoom in"
+                                aria-label="Zoom in floor map"
+                                class="w-7 h-7 rounded-md bg-white dark:bg-[#141824] border border-[#CBD5E1] dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                                @onclick="ZoomIn">
+                            +
+                        </button>
+                        <span class="px-2 py-1 rounded-md bg-white dark:bg-[#141824] border border-[#E2E8F0] dark:border-slate-700 text-[11px] font-semibold tabular-nums text-slate-700 dark:text-slate-200">
+                            @($"{_zoomPct}%")
+                        </span>
+                        <button type="button"
+                                title="Zoom out"
+                                aria-label="Zoom out floor map"
+                                class="w-7 h-7 rounded-md bg-white dark:bg-[#141824] border border-[#CBD5E1] dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                                @onclick="ZoomOut">
+                            −
+                        </button>
+                        <button type="button"
+                                class="px-2.5 py-1 rounded-md bg-white dark:bg-[#141824] border border-[#CBD5E1] dark:border-slate-700 text-[11px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                                @onclick="ResetZoom">
+                            Reset View
+                        </button>
+                    </div>
+
+                    <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        @(dockBins.Count > 0 ? "Docking Bays & Digital Floor Plan" : "Interactive Warehouse Floor Plan")
+                    </span>
+
+                    @if (!string.IsNullOrEmpty(_statusFilter))
+                    {
+                        <button type="button"
+                                class="px-2 py-0.5 rounded-full bg-[#FFF7ED] dark:bg-orange-500/15 border border-[#FED7AA] dark:border-orange-500/30 text-[11px] font-semibold text-[#C2410C] dark:text-orange-300 cursor-pointer"
+                                @onclick="() => _statusFilter = string.Empty">
+                            Filter: @_statusFilter ✕
+                        </button>
+                    }
+                </div>
+
+                <!-- CAD Blueprint Floor Canvas -->
+                <div class="p-4 sm:p-5 overflow-x-auto bg-[#F8FAFC] dark:bg-[#0d111a]"
+                     style="background-image: linear-gradient(to right, rgba(148,163,184,0.12) 1px, transparent 1px), linear-gradient(to bottom, rgba(148,163,184,0.12) 1px, transparent 1px); background-size: 24px 24px;">
+                    <div class="space-y-4 origin-top-left transition-all duration-200"
+                         style="@($"zoom: {(_zoomPct / 100.0).ToString("0.00", CultureInfo.InvariantCulture)};")">
+
+                        @if (dockBins.Count > 0)
+                        {
+                            <!-- Docking Bays Corridor -->
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                                @foreach (var dock in dockBins)
                                 {
-                                    var state = GetBinState(loc);
-                                    var isSelected = _selectedBin?.Id == loc.Id;
-                                    var occPct = GetBinOccupancyPct(loc, state);
-                                    var tileClass = state switch
-                                    {
-                                        "Blocked" => "bg-rose-50/70 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300",
-                                        "Reserved" => "bg-amber-50/70 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/30 text-amber-700 dark:text-amber-300",
-                                        "Available" => "bg-emerald-50/60 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300",
-                                        _ => "bg-indigo-50/70 dark:bg-indigo-500/10 border-indigo-200 dark:border-indigo-500/30 text-indigo-700 dark:text-indigo-300"
-                                    };
+                                    var dState = GetBinState(dock);
+                                    var dOcc = GetBinOccupancyPct(dock, dState);
+                                    var isSelected = _selectedBin?.Id == dock.Id;
 
                                     <button type="button"
-                                            class="relative text-left p-2.5 rounded-lg border transition-all cursor-pointer @tileClass @(isSelected ? "ring-2 ring-indigo-600 border-indigo-600 shadow-xs" : "hover:brightness-95")"
-                                            @onclick="() => _selectedBin = loc">
-                                        @if (isSelected)
-                                        {
-                                            <span class="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-indigo-600 text-white text-[9px] flex items-center justify-center font-bold shadow-xs">✓</span>
-                                        }
-                                        <div class="font-mono text-[11px] font-semibold text-slate-900 dark:text-slate-100 truncate">@loc.Code</div>
-                                        <div class="mt-1 flex items-center gap-1 text-[10px] font-medium">
-                                            @if (state == "Occupied")
-                                            {
-                                                <span class="w-1.5 h-1.5 rounded-full bg-indigo-600"></span>
-                                                <span>@occPct%</span>
-                                            }
-                                            else if (state == "Available")
-                                            {
-                                                <span>Empty</span>
-                                            }
-                                            else
-                                            {
-                                                <span>@state</span>
-                                            }
+                                            class="group text-left rounded-xl bg-white dark:bg-[#141824] border transition-all overflow-hidden cursor-pointer @(isSelected ? "border-[#EA580C] ring-2 ring-[#EA580C]/25 shadow-sm" : "border-[#CBD5E1] dark:border-slate-700 hover:border-[#EA580C]/60")"
+                                            @onclick="() => SelectBin(dock)">
+                                        <div class="h-2.5 w-full"
+                                             style="background-image: repeating-linear-gradient(-45deg, #F59E0B 0 8px, #1E293B 8px 16px);"></div>
+                                        <div class="px-3.5 py-2.5 flex items-center justify-between gap-2">
+                                            <div>
+                                                <div class="font-mono text-xs font-bold text-slate-900 dark:text-slate-100">@dock.Code</div>
+                                                <div class="text-[11px] font-medium @(dState == "Blocked" ? "text-[#BE123C] dark:text-rose-400" : dState == "Occupied" ? "text-[#C2410C] dark:text-orange-400" : "text-[#15803D] dark:text-emerald-400")">
+                                                    @(dState == "Occupied" ? $"{dOcc:0}% Occupied" : dState)
+                                                </div>
+                                            </div>
+                                            <span class="w-2.5 h-2.5 rounded-full @GetStateDotClass(dState)"></span>
                                         </div>
                                     </button>
                                 }
                             </div>
+                        }
+
+                        <!-- Forklift Transit Lane Divider -->
+                        <div class="flex items-center justify-between gap-3 px-4 py-2 rounded-lg bg-white/90 dark:bg-[#141824]/90 border border-[#E2E8F0] dark:border-slate-800 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                            <span aria-hidden="true">←</span>
+                            <span>Main Forklift Transit Lane</span>
+                            <span aria-hidden="true">→</span>
                         </div>
-                    }
+
+                        <!-- Zone Floor Plan Compounds -->
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            @foreach (var zg in zoneGroups)
+                            {
+                                var zoneTitle = zg.Zone is not null ? $"{zg.Zone.Code} — {zg.Zone.Name}" : "Unassigned Zone";
+                                var zoneType = zg.Zone?.ZoneType ?? "STORAGE";
+                                var spanClass = zg.Bins.Count > 6 ? "md:col-span-2" : "md:col-span-1";
+                                var gridColsClass = zg.Bins.Count > 6
+                                    ? "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5"
+                                    : "grid-cols-2 sm:grid-cols-3";
+                                var hasSelectedInZone = _selectedBin is not null && zg.Bins.Any(b => b.Id == _selectedBin.Id);
+                                var hasOccupied = zg.Bins.Any(b => GetBinState(b) == "Occupied");
+                                var zoneBoxClass = GetZoneCompoundClass(zoneType, hasSelectedInZone || hasOccupied, _mapOverlay);
+
+                                <div class="@spanClass rounded-xl border border-dashed p-3.5 transition-colors @zoneBoxClass">
+                                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                                        <div class="flex items-center gap-2 min-w-0">
+                                            <span class="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">@zoneTitle</span>
+                                            @if (_mapOverlay == "zone")
+                                            {
+                                                <StatusBadge Label="@WarehouseDisplayHelper.FormatZoneTypeDisplay(zoneType)" Tone="info" ShowDot="false" />
+                                            }
+                                        </div>
+                                        <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400 tabular-nums">@($"{zg.Bins.Count} {(zg.Bins.Count == 1 ? "bin" : "bins")}")</span>
+                                    </div>
+
+                                    <div class="grid @gridColsClass gap-2">
+                                        @foreach (var loc in zg.Bins)
+                                        {
+                                            var bState = GetBinState(loc);
+                                            var occPct = GetBinOccupancyPct(loc, bState);
+                                            var isSelected = _selectedBin?.Id == loc.Id;
+                                            var barWidth = bState switch
+                                            {
+                                                "Available" => 100,
+                                                "Blocked" => 100,
+                                                "Reserved" => 65,
+                                                _ => Math.Clamp((int)Math.Round(occPct), 15, 100)
+                                            };
+
+                                            <button type="button"
+                                                    class="relative text-left rounded-lg bg-white dark:bg-[#141824] border px-2.5 py-2 transition-all cursor-pointer @(isSelected ? "border-[#EA580C] ring-2 ring-[#EA580C]/25 shadow-sm" : "border-[#CBD5E1] dark:border-slate-700 hover:border-[#EA580C]/60")"
+                                                    @onclick="() => SelectBin(loc)">
+                                                <div class="flex items-center justify-between gap-1">
+                                                    <span class="font-mono text-[11px] font-semibold text-slate-900 dark:text-slate-100 truncate">@loc.Code</span>
+                                                    @if (isSelected)
+                                                    {
+                                                        <span class="w-2 h-2 rounded-full bg-[#EA580C] shrink-0" aria-hidden="true"></span>
+                                                    }
+                                                </div>
+
+                                                @if (_mapOverlay == "category")
+                                                {
+                                                    <div class="mt-1 flex items-center justify-between gap-1 text-[10px] font-medium @(loc.IsPickable ? "text-[#C2410C] dark:text-orange-400" : "text-slate-500 dark:text-slate-400")">
+                                                        <span>@(loc.IsPickable ? "Pickable" : "Bulk")</span>
+                                                        <span class="tabular-nums">@((loc.MaxWeight ?? 1500m).ToString("#,##0"))kg</span>
+                                                    </div>
+                                                }
+                                                else
+                                                {
+                                                    <div class="mt-1.5 h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                                                        <div class="h-full rounded-full @GetTileBarClass(bState)" style="@($"width: {barWidth}%")"></div>
+                                                    </div>
+                                                }
+                                            </button>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </div>
                 </div>
             }
             else
             {
-                <div class="overflow-x-auto -mx-5">
+                <div class="overflow-x-auto">
                     <table class="sh-table">
                         <thead>
                             <tr>
                                 <th class="w-14">Sr.</th>
                                 <th>Bin Code</th>
+                                <th>Zone</th>
                                 <th>Aisle</th>
                                 <th>Rack</th>
                                 <th>Level / Bin</th>
@@ -188,19 +451,17 @@
                                 var loc = PagedLocations[idx];
                                 var sr = ((SafePage - 1) * PageSize) + idx + 1;
                                 var state = GetBinState(loc);
-                                <tr class="cursor-pointer @(_selectedBin?.Id == loc.Id ? "bg-indigo-50/60 dark:bg-indigo-500/10" : "")"
-                                    @onclick="() => _selectedBin = loc">
+                                var zName = _zones.FirstOrDefault(z => z.Id == loc.ZoneId)?.Name ?? "—";
+                                <tr class="cursor-pointer @(_selectedBin?.Id == loc.Id ? "bg-orange-50/60 dark:bg-orange-500/10" : "")"
+                                    @onclick="() => SelectBin(loc)">
                                     <td class="font-mono text-xs text-slate-500 tabular-nums">@sr</td>
-                                    <td class="font-mono font-semibold text-xs">@loc.Code</td>
-                                    <td>@(loc.Aisle ?? "—")</td>
-                                    <td>@(loc.Rack ?? "—")</td>
-                                    <td class="text-xs text-slate-500">@($"{loc.ShelfLevel ?? "-"} / {loc.Bin ?? "-"}")</td>
-                                    <td>@(loc.IsPickable ? "Pickable" : "Bulk")</td>
-                                    <td>
-                                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium @GetStateBadgeClass(state)">
-                                            @state
-                                        </span>
-                                    </td>
+                                    <td class="font-mono font-semibold text-xs text-[#C2410C] dark:text-orange-400">@loc.Code</td>
+                                    <td class="text-xs font-medium text-slate-800 dark:text-slate-200">@zName</td>
+                                    <td class="text-xs font-mono">@(loc.Aisle ?? "—")</td>
+                                    <td class="text-xs font-mono">@(loc.Rack ?? "—")</td>
+                                    <td class="text-xs text-slate-500 font-mono">@($"{loc.ShelfLevel ?? "-"} / {loc.Bin ?? "-"}")</td>
+                                    <td><StatusBadge Label="@(loc.IsPickable ? "Pickable" : "Bulk")" Tone="@(loc.IsPickable ? "info" : "neutral")" ShowDot="false" /></td>
+                                    <td><StatusBadge Label="@state" Tone="@GetBinStatusTone(state)" /></td>
                                     <td class="text-right" @onclick:stopPropagation="true">
                                         <RowActionButtons DetailUrl="@($"/locations/{loc.Id}")"
                                                           EditUrl="@($"/locations/{loc.Id}/edit")"
@@ -214,20 +475,19 @@
                         </tbody>
                     </table>
                 </div>
-                <div class="-mx-5 mt-3">
-                    <PaginationBar CurrentPage="@SafePage"
-                                   TotalCount="@FilteredLocations.Count"
-                                   PageSize="@PageSize"
-                                   OnPageChanged="p => _page = p" />
-                </div>
+                <PaginationBar CurrentPage="@SafePage"
+                               TotalCount="@DisplayedLocations.Count"
+                               PageSize="@PageSize"
+                               OnPageChanged="p => _page = p" />
             }
         </section>
 
-        <aside class="xl:col-span-4 bg-white dark:bg-[#141824] rounded-xl border border-slate-200/80 dark:border-slate-800/80 p-5 shadow-hairline">
+        <!-- Right Sticky Bin Inspector -->
+        <aside class="xl:col-span-4 xl:sticky xl:top-5 bg-white dark:bg-[#141824] rounded-[14px] border border-[#E2E8F0] dark:border-slate-800 shadow-[0_1px_3px_rgba(15,23,42,0.04)] p-5">
             @if (_selectedBin is null)
             {
-                <div class="py-16 text-center text-xs text-slate-400">
-                    Select any bin tile on the floor map to inspect contents and capacity.
+                <div class="py-16 text-center text-xs text-slate-500 dark:text-slate-400">
+                    Select any bin tile on the floor map to inspect rack coordinates, contents, and capacity.
                 </div>
             }
             else
@@ -237,81 +497,211 @@
                 var balance = _balances.FirstOrDefault(b => b.LocationId == _selectedBin.Id && b.QtyOnHand > 0);
                 var prod = balance is not null ? _products.GetValueOrDefault(balance.ProductId) : null;
                 var occPct = GetBinOccupancyPct(_selectedBin, binState);
+                var selectedLevel = ParseNumeric(_selectedBin.ShelfLevel, 1, 4, 3);
+                var selectedBay = ParseNumeric(_selectedBin.Bin, 1, 5, (_selectedBin.Id % 5) + 1);
 
-                <div class="flex items-center justify-between gap-2 pb-4 border-b border-slate-100 dark:border-slate-800/80">
-                    <h2 class="text-base font-bold text-slate-900 dark:text-slate-50">Bin Details — @_selectedBin.Code</h2>
-                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium @GetStateBadgeClass(binState)">@binState</span>
+                <!-- Inspector Header -->
+                <div class="flex items-start justify-between gap-2 pb-4 border-b border-slate-100 dark:border-slate-800/80">
+                    <div class="flex flex-wrap items-center gap-2 min-w-0">
+                        <h2 class="text-sm font-bold text-slate-900 dark:text-slate-50 truncate">
+                            Bin Inspector — <span class="font-mono">@_selectedBin.Code</span>
+                        </h2>
+                        <StatusBadge Label="@binState" Tone="@GetBinStatusTone(binState)" />
+                    </div>
+
+                    <button type="button"
+                            title="Open full location details"
+                            aria-label="Open full location details"
+                            class="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-[#EA580C] transition-colors cursor-pointer shrink-0"
+                            @onclick='() => Nav.NavigateTo($"/locations/{_selectedBin.Id}")'>
+                        <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
+                        </svg>
+                    </button>
                 </div>
 
-                <div class="py-4 space-y-5 text-xs">
-                    <div class="space-y-2">
-                        <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Location &amp; Zone</div>
-                        <div class="grid grid-cols-3 gap-2">
-                            <span class="text-slate-500">Zone</span>
-                            <span class="col-span-2 font-medium text-slate-800 dark:text-slate-200 text-right">@(zoneObj?.Name ?? $"Zone #{_selectedBin.ZoneId}")</span>
-                            <span class="text-slate-500">Coordinates</span>
-                            <span class="col-span-2 font-medium text-slate-800 dark:text-slate-200 text-right">
-                                Aisle @(_selectedBin.Aisle ?? "A") • Rack @(_selectedBin.Rack ?? "01") • Level @(_selectedBin.ShelfLevel ?? "1")
-                            </span>
-                            <span class="text-slate-500">Bin Type</span>
-                            <span class="col-span-2 font-medium text-slate-800 dark:text-slate-200 text-right">
-                                @(_selectedBin.IsPickable ? "High-Bay Pickable Rack" : "Heavy Duty Pallet Rack")
-                            </span>
-                        </div>
+                <!-- Interactive Rack Elevation Diagram (L1 - L4) -->
+                <div class="mt-4 rounded-xl bg-[#F8FAFC] dark:bg-[#0f1320] border border-[#E2E8F0] dark:border-slate-800 p-3.5 space-y-2">
+                    <div class="flex justify-end">
+                        <span class="px-2.5 py-0.5 rounded-md bg-slate-900 dark:bg-slate-700 text-white text-[11px] font-semibold">
+                            @($"Selected: Level {selectedLevel}, Bay {selectedBay}")
+                        </span>
                     </div>
 
-                    <div class="pt-4 border-t border-slate-100 dark:border-slate-800/80 space-y-2">
-                        <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Contents</div>
-                        <div class="grid grid-cols-3 gap-2">
-                            <span class="text-slate-500">Assigned SKU</span>
-                            <span class="col-span-2 font-mono font-semibold text-slate-800 dark:text-slate-200 text-right">@(prod?.Sku ?? "—")</span>
-                            <span class="text-slate-500">Item Name</span>
-                            <span class="col-span-2 font-medium text-slate-800 dark:text-slate-200 text-right">@(prod?.Name ?? "Unassigned / Empty")</span>
-                            <span class="text-slate-500">Available Qty</span>
-                            <span class="col-span-2 font-medium text-slate-800 dark:text-slate-200 text-right tabular-nums">@(balance?.QtyAvailable.ToString("#,##0.##") ?? "0") units</span>
-                        </div>
-                    </div>
-
-                    <div class="pt-4 border-t border-slate-100 dark:border-slate-800/80 space-y-2.5">
-                        <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Capacity Utilization</div>
-                        <div class="flex items-center justify-between">
-                            <span class="text-slate-500">Stored Quantity</span>
-                            <span class="font-medium text-slate-800 dark:text-slate-200 tabular-nums">@((balance?.QtyOnHand ?? 0).ToString("#,##0")) / 1,000 units</span>
-                        </div>
-                        <div class="flex items-center gap-3">
-                            <div class="flex-1 h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                                <div class="h-full rounded-full bg-indigo-600" style="width:@(occPct)%"></div>
+                    <div class="space-y-1.5">
+                        @for (var lvl = 4; lvl >= 1; lvl--)
+                        {
+                            var isRowActive = lvl == selectedLevel;
+                            <div class="flex items-center gap-2">
+                                <span class="w-5 text-[11px] font-mono font-semibold text-right @(isRowActive ? "text-[#C2410C] dark:text-orange-400" : "text-slate-500 dark:text-slate-400")">
+                                    @($"L{lvl}")
+                                </span>
+                                <div class="flex-1 grid grid-cols-5 gap-1 p-1 rounded @(isRowActive ? "bg-orange-100/70 dark:bg-orange-500/10 border border-[#FDBA74] dark:border-orange-500/30" : "border border-transparent")">
+                                    @for (var bay = 1; bay <= 5; bay++)
+                                    {
+                                        var isCellSelected = isRowActive && bay == selectedBay;
+                                        <div class="h-4 rounded-xs @(isCellSelected ? "bg-[#EA580C] shadow-xs ring-2 ring-[#EA580C]/25" : isRowActive ? "bg-white dark:bg-slate-800 border border-[#FED7AA] dark:border-slate-700" : "bg-slate-200/80 dark:bg-slate-800/80")"></div>
+                                    }
+                                </div>
                             </div>
-                            <span class="font-semibold text-slate-800 dark:text-slate-200 tabular-nums">@occPct.ToString("0.0")%</span>
+                        }
+                    </div>
+                </div>
+
+                <!-- Location Summary & Mini Footprint -->
+                <div class="mt-4 flex items-start justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-800/80">
+                    <div class="space-y-2.5 text-xs min-w-0">
+                        <div>
+                            <div class="text-slate-500 dark:text-slate-400">Location</div>
+                            <div class="font-semibold text-slate-900 dark:text-slate-100 mt-0.5 truncate">
+                                @(zoneObj is not null ? $"{zoneObj.Code} · {zoneObj.Name}" : "Unassigned Zone")
+                            </div>
                         </div>
-                        <div class="flex items-center justify-between pt-1">
-                            <span class="text-slate-500">Max Weight</span>
-                            <span class="font-medium text-slate-800 dark:text-slate-200 tabular-nums">@((_selectedBin.MaxWeight ?? 1500m).ToString("#,##0")) kg</span>
+                        <div>
+                            <div class="text-slate-500 dark:text-slate-400">Bin Type</div>
+                            <div class="font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
+                                @(_selectedBin.IsPickable ? "High-Bay Pickable Rack" : "Bulk Pallet Storage Bay")
+                            </div>
                         </div>
                     </div>
 
-                    <div class="pt-4 border-t border-slate-100 dark:border-slate-800/80 grid grid-cols-2 gap-2.5">
-                        <button type="button"
-                                class="py-2 px-3 rounded-lg bg-white dark:bg-[#0f1320] border border-slate-200 dark:border-slate-700 font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
-                                @onclick='() => Nav.NavigateTo("/inventory/balances")'>
-                            View Stock
-                        </button>
-                        <button type="button"
-                                disabled="@(!AuthSession.HasPermission("location:manage"))"
-                                class="py-2 px-3 rounded-lg bg-white dark:bg-[#0f1320] border border-rose-200 dark:border-rose-500/30 font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 disabled:opacity-50 cursor-pointer"
-                                @onclick="ToggleBinActiveAsync">
-                            @(_selectedBin.IsActive ? "Block Bin" : "Activate Bin")
-                        </button>
+                    <!-- Mini Footprint Schematic -->
+                    <div class="w-16 shrink-0 p-1.5 rounded-lg bg-[#F8FAFC] dark:bg-[#0f1320] border border-[#E2E8F0] dark:border-slate-800 grid grid-cols-3 gap-1" aria-hidden="true">
+                        @for (var cell = 1; cell <= 9; cell++)
+                        {
+                            var activeMini = cell == ((selectedLevel + selectedBay) % 9) + 1;
+                            <div class="h-2.5 rounded-[2px] @(activeMini ? "bg-[#EA580C]" : "bg-slate-200 dark:bg-slate-700")"></div>
+                        }
                     </div>
+                </div>
+
+                <!-- Occupancy Meter + Specs -->
+                <div class="py-4 space-y-3 text-xs border-b border-slate-100 dark:border-slate-800/80">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="font-semibold text-slate-900 dark:text-slate-100 tabular-nums">@((balance?.QtyOnHand ?? 0).ToString("#,##0.##")) / 1,000 units</span>
+                        <span class="text-slate-500 dark:text-slate-400 tabular-nums">@($"({occPct:0.0}% Utilized)")</span>
+                    </div>
+                    <div class="h-2 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                        <div class="h-full rounded-full bg-[#EA580C] dark:bg-orange-500 transition-all" style="@($"width: {occPct.ToString("0.0", CultureInfo.InvariantCulture)}%")"></div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3 pt-1">
+                        <div>
+                            <div class="text-slate-500 dark:text-slate-400">Max Load</div>
+                            <div class="font-semibold text-slate-900 dark:text-slate-100 tabular-nums mt-0.5">@((_selectedBin.MaxWeight ?? 1500m).ToString("#,##0")) kg</div>
+                        </div>
+                        <div>
+                            <div class="text-slate-500 dark:text-slate-400">Coordinates</div>
+                            <div class="font-semibold text-slate-900 dark:text-slate-100 font-mono mt-0.5">
+                                @($"Aisle {_selectedBin.Aisle ?? "A"} · Rack {_selectedBin.Rack ?? "01"}")
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Current SKU / Empty Status Tile -->
+                <div class="my-4 rounded-xl bg-[#F8FAFC] dark:bg-[#0f1320] border border-[#E2E8F0] dark:border-slate-800 p-3.5 flex items-start gap-3">
+                    <div class="w-8 h-8 rounded-lg bg-white dark:bg-[#141824] border border-[#E2E8F0] dark:border-slate-700 text-slate-500 dark:text-slate-400 flex items-center justify-center shrink-0">
+                        <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="m21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" />
+                        </svg>
+                    </div>
+                    <div class="min-w-0 text-xs">
+                        @if (balance is not null && prod is not null)
+                        {
+                            <div class="font-semibold text-slate-900 dark:text-slate-100 truncate">@prod.Sku — @prod.Name</div>
+                            <div class="text-slate-500 dark:text-slate-400 tabular-nums mt-0.5">
+                                @($"{balance.QtyAvailable:#,##0.##} available · {balance.QtyReserved:#,##0.##} reserved")
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="font-semibold text-slate-800 dark:text-slate-100">Empty • Unassigned</div>
+                            <div class="text-slate-500 dark:text-slate-400 mt-0.5">
+                                @(_selectedBin.IsActive ? "Ready for stock assignment" : "Blocked for maintenance")
+                            </div>
+                        }
+                    </div>
+                </div>
+
+                <!-- Inspector Action Buttons -->
+                <div class="grid grid-cols-3 gap-2">
+                    <button type="button"
+                            class="px-2.5 py-2 rounded-lg bg-white dark:bg-[#0f1320] border border-[#CBD5E1] dark:border-slate-700 text-xs font-semibold text-[#334155] dark:text-slate-200 hover:bg-[#F1F5F9] dark:hover:bg-slate-800 transition-colors cursor-pointer truncate"
+                            @onclick="NavigateToAssignStock">
+                        Assign Stock
+                    </button>
+
+                    <button type="button"
+                            disabled="@(_updatingBin || !AuthSession.HasPermission("location:manage"))"
+                            class="px-2.5 py-2 rounded-lg bg-white dark:bg-[#0f1320] border border-[#CBD5E1] dark:border-slate-700 text-xs font-semibold text-[#334155] dark:text-slate-200 hover:bg-[#F1F5F9] dark:hover:bg-slate-800 disabled:opacity-50 transition-colors cursor-pointer truncate"
+                            @onclick="ToggleBinActiveAsync">
+                        @(_updatingBin ? "Updating..." : "Change Status")
+                    </button>
+
+                    <button type="button"
+                            class="px-2.5 py-2 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer truncate"
+                            @onclick="() => _printModalOpen = true">
+                        Print Label
+                    </button>
                 </div>
             }
         </aside>
     </div>
 </div>
 
+<!-- Printable Bin Barcode Label Modal -->
+@if (_printModalOpen && _selectedBin is not null)
+{
+    var whName = _warehouses.FirstOrDefault(w => w.Id == _selectedWarehouseId)?.Name ?? "Warehouse";
+    var zoneName = _zones.FirstOrDefault(z => z.Id == _selectedBin.ZoneId)?.Name ?? "Zone";
+    var barcodeBars = WarehouseDisplayHelper.BuildBarcodeBars(_selectedBin.Code);
+
+    <div class="fixed inset-0 z-50 flex items-center justify-center px-4 bg-slate-950/50 backdrop-blur-xs"
+         role="dialog"
+         aria-modal="true"
+         aria-labelledby="bin-label-title"
+         @onclick="() => _printModalOpen = false">
+        <div class="w-full max-w-sm bg-white dark:bg-[#141824] rounded-2xl border border-[#E2E8F0] dark:border-slate-800 shadow-2xl p-6 space-y-4"
+             @onclick:stopPropagation="true">
+            <div class="kc-no-print flex items-center justify-between">
+                <h3 id="bin-label-title" class="text-sm font-bold text-slate-900 dark:text-slate-50">Print Bin Label</h3>
+                <button type="button" aria-label="Close" class="text-slate-400 hover:text-slate-700 cursor-pointer" @onclick="() => _printModalOpen = false">✕</button>
+            </div>
+
+            <div class="bg-white border border-slate-200 rounded-xl p-5 text-center space-y-2">
+                <div class="text-xs font-bold text-slate-900 truncate">@whName · @zoneName</div>
+                <div class="text-base font-mono font-bold text-[#C2410C]">@_selectedBin.Code</div>
+                <svg viewBox="0 0 @barcodeBars.TotalWidth 52" class="h-14 w-full max-w-[240px] mx-auto" role="img" aria-label="@($"Bin barcode {_selectedBin.Code}")">
+                    @foreach (var bar in barcodeBars.Bars)
+                    {
+                        <rect x="@bar.X" y="0" width="@bar.Width" height="52" fill="#0f172a" />
+                    }
+                </svg>
+                <div class="text-xs font-mono text-slate-600">
+                    @($"Aisle {_selectedBin.Aisle ?? "-"} · Rack {_selectedBin.Rack ?? "-"} · Level {_selectedBin.ShelfLevel ?? "-"}")
+                </div>
+            </div>
+
+            <div class="kc-no-print flex items-center justify-end gap-2">
+                <button type="button"
+                        class="px-4 py-2 rounded-lg bg-white dark:bg-[#0f1320] border border-[#CBD5E1] dark:border-slate-700 text-xs font-semibold text-[#334155] dark:text-slate-200 hover:bg-[#F1F5F9] dark:hover:bg-slate-800 cursor-pointer"
+                        @onclick="() => _printModalOpen = false">
+                    Close
+                </button>
+                <button type="button"
+                        class="px-4 py-2 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold shadow-xs cursor-pointer"
+                        @onclick="PrintBinLabelAsync">
+                    Print Label
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
 <ConfirmDeleteModal IsOpen="@(_deleteTarget is not null)"
                     Title="Delete Location"
-                    Message="@($"Are you sure you want to delete bin {_deleteTarget?.Code}? This action cannot be undone.")"
+                    Message="@($"Delete bin \"{_deleteTarget?.Code}\"?")"
                     ErrorMessage="@_deleteError"
                     IsBusy="@_deleting"
                     OnCancel="CloseDeleteModal"
@@ -320,6 +710,7 @@
 @code {
     private const int PageSize = 5;
     private int _page = 1;
+    private int _zoomPct = 100;
     private IReadOnlyList<WarehouseResponse> _warehouses = [];
     private IReadOnlyList<ZoneResponse> _zones = [];
     private IReadOnlyList<LocationResponse> _locations = [];
@@ -328,12 +719,150 @@
 
     private int _selectedWarehouseId;
     private int _selectedZoneId;
+    private string _statusFilter = string.Empty;
     private string _viewMode = "map";
+    private string _mapOverlay = "heatmap";
     private bool _loading = true;
+    private bool _updatingBin;
+    private bool _printModalOpen;
     private LocationResponse? _selectedBin;
     private LocationResponse? _deleteTarget;
     private bool _deleting;
     private string? _deleteError;
+
+    private List<LocationResponse> FilteredLocations => _locations
+        .Where(l => _selectedZoneId == 0 || l.ZoneId == _selectedZoneId)
+        .OrderBy(l => l.Aisle)
+        .ThenBy(l => l.Code)
+        .ToList();
+
+    private List<LocationResponse> DisplayedLocations => string.IsNullOrEmpty(_statusFilter)
+        ? FilteredLocations
+        : FilteredLocations.Where(l => GetBinState(l) == _statusFilter).ToList();
+
+    private int TotalPages => Math.Max(1, (int)Math.Ceiling(DisplayedLocations.Count / (double)PageSize));
+    private int SafePage => Math.Clamp(_page, 1, TotalPages);
+    private List<LocationResponse> PagedLocations => DisplayedLocations.Skip((SafePage - 1) * PageSize).Take(PageSize).ToList();
+
+    private List<IGrouping<string, LocationResponse>> AisleGroups => FilteredLocations
+        .GroupBy(l => string.IsNullOrWhiteSpace(l.Aisle) ? "A" : l.Aisle!)
+        .OrderBy(g => g.Key)
+        .ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await MasterData.EnsureLoadedAsync();
+        _warehouses = MasterData.Warehouses;
+        if (_warehouses.Count > 0)
+        {
+            _selectedWarehouseId = SidebarState.SelectedWarehouseId ?? _warehouses[0].Id;
+            await LoadWarehouseDataAsync();
+        }
+        else
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task LoadWarehouseDataAsync()
+    {
+        if (_selectedWarehouseId == 0) return;
+        _loading = true;
+        _page = 1;
+
+        _zones = MasterData.ZonesByWarehouse.GetValueOrDefault(_selectedWarehouseId) ?? [];
+        _locations = MasterData.LocationsByWarehouse.GetValueOrDefault(_selectedWarehouseId) ?? [];
+        _selectedBin = _selectedBin is not null
+            ? _locations.FirstOrDefault(l => l.Id == _selectedBin.Id) ?? _locations.FirstOrDefault()
+            : _locations.FirstOrDefault();
+        _products = MasterData.Products.ToDictionary(p => p.Id);
+
+        if (AuthSession.HasPermission("inventory:view"))
+        {
+            var bRes = await WmsApi.GetBalancesAsync(_selectedWarehouseId, 200);
+            _balances = bRes.IsSuccess && bRes.Data is not null ? bRes.Data.Items : [];
+        }
+        else
+        {
+            _balances = [];
+        }
+
+        _loading = false;
+    }
+
+    private void SelectBin(LocationResponse loc) => _selectedBin = loc;
+
+    private void ToggleStatusFilter(string status)
+    {
+        _statusFilter = _statusFilter == status ? string.Empty : status;
+        _page = 1;
+    }
+
+    private void ResetFilters()
+    {
+        _statusFilter = string.Empty;
+        _selectedZoneId = 0;
+        _page = 1;
+    }
+
+    private void ZoomIn() => _zoomPct = Math.Min(130, _zoomPct + 15);
+    private void ZoomOut() => _zoomPct = Math.Max(75, _zoomPct - 15);
+    private void ResetZoom() => _zoomPct = 100;
+
+    private void NavigateToAssignStock()
+    {
+        if (AuthSession.HasPermission("grn:manage"))
+        {
+            Nav.NavigateTo("/inbound/goods-receipts/create");
+        }
+        else
+        {
+            Nav.NavigateTo("/inventory/balances");
+        }
+    }
+
+    private async Task PrintBinLabelAsync()
+    {
+        try { await JS.InvokeVoidAsync("window.print"); }
+        catch { Toast.Show("Unable to open system print dialog.", "error"); }
+    }
+
+    private async Task ToggleBinActiveAsync()
+    {
+        if (_selectedBin is null || _updatingBin) return;
+        _updatingBin = true;
+        try
+        {
+            var res = await WmsApi.UpdateLocationAsync(_selectedBin.Id, new UpdateLocationRequest
+            {
+                WarehouseId = _selectedBin.WarehouseId,
+                ZoneId = _selectedBin.ZoneId,
+                Code = _selectedBin.Code,
+                Aisle = _selectedBin.Aisle,
+                Rack = _selectedBin.Rack,
+                ShelfLevel = _selectedBin.ShelfLevel,
+                Bin = _selectedBin.Bin,
+                MaxWeight = _selectedBin.MaxWeight,
+                IsPickable = _selectedBin.IsPickable,
+                IsActive = !_selectedBin.IsActive
+            });
+
+            if (res.IsSuccess)
+            {
+                Toast.Show(_selectedBin.IsActive ? $"Bin {_selectedBin.Code} marked Blocked." : $"Bin {_selectedBin.Code} marked Active.");
+                await MasterData.RefreshWarehousesAsync();
+                await LoadWarehouseDataAsync();
+            }
+            else
+            {
+                Toast.Show(res.Message ?? "Unable to update bin status.", "error");
+            }
+        }
+        finally
+        {
+            _updatingBin = false;
+        }
+    }
 
     private void OpenDeleteModal(LocationResponse loc)
     {
@@ -362,7 +891,7 @@
                 _deleteTarget = null;
                 await MasterData.RefreshWarehousesAsync();
                 Toast.Show("Location deleted.");
-                _locations = MasterData.AllLocations;
+                await LoadWarehouseDataAsync();
                 if (_page > TotalPages) _page = TotalPages;
             }
             else
@@ -371,101 +900,6 @@
             }
         }
         finally { _deleting = false; }
-    }
-
-    private int TotalPages => Math.Max(1, (int)Math.Ceiling(FilteredLocations.Count / (double)PageSize));
-    private int SafePage => Math.Clamp(_page, 1, TotalPages);
-    private List<LocationResponse> PagedLocations => FilteredLocations.Skip((SafePage - 1) * PageSize).Take(PageSize).ToList();
-
-    private List<LocationResponse> FilteredLocations => _locations
-        .Where(l => _selectedZoneId == 0 || l.ZoneId == _selectedZoneId)
-        .OrderBy(l => l.Aisle)
-        .ThenBy(l => l.Code)
-        .ToList();
-
-    private List<IGrouping<string, LocationResponse>> AisleGroups => FilteredLocations
-        .GroupBy(l => string.IsNullOrWhiteSpace(l.Aisle) ? "A" : l.Aisle!)
-        .OrderBy(g => g.Key)
-        .ToList();
-
-    private string SelectedZoneHeader
-    {
-        get
-        {
-            if (_selectedZoneId == 0) return "Warehouse Floor Layout Grid";
-            var z = _zones.FirstOrDefault(x => x.Id == _selectedZoneId);
-            return z is null ? "Floor Layout Grid" : $"{z.Code} — {z.Name}";
-        }
-    }
-
-    private double OccupiedPercentage
-    {
-        get
-        {
-            if (FilteredLocations.Count == 0) return 0;
-            var occ = FilteredLocations.Count(l => GetBinState(l) == "Occupied");
-            return Math.Round(occ * 100.0 / FilteredLocations.Count, 1);
-        }
-    }
-
-    protected override async Task OnInitializedAsync()
-    {
-        await MasterData.EnsureLoadedAsync();
-        _warehouses = MasterData.Warehouses;
-        if (_warehouses.Count > 0)
-        {
-            _selectedWarehouseId = SidebarState.SelectedWarehouseId ?? _warehouses[0].Id;
-            await LoadWarehouseDataAsync();
-        }
-        else
-        {
-            _loading = false;
-        }
-    }
-
-    private async Task LoadWarehouseDataAsync()
-    {
-        if (_selectedWarehouseId == 0) return;
-        _loading = true;
-
-        _zones = MasterData.ZonesByWarehouse.GetValueOrDefault(_selectedWarehouseId) ?? [];
-        _locations = MasterData.LocationsByWarehouse.GetValueOrDefault(_selectedWarehouseId) ?? [];
-        _selectedBin = _locations.FirstOrDefault();
-        _products = MasterData.Products.ToDictionary(p => p.Id);
-
-        if (AuthSession.HasPermission("inventory:view"))
-        {
-            var bRes = await WmsApi.GetBalancesAsync(_selectedWarehouseId, 200);
-            if (bRes.IsSuccess && bRes.Data is not null) _balances = bRes.Data.Items;
-        }
-
-        _loading = false;
-    }
-
-    private async Task ToggleBinActiveAsync()
-    {
-        if (_selectedBin is null) return;
-        var res = await WmsApi.UpdateLocationAsync(_selectedBin.Id, new UpdateLocationRequest
-        {
-            Aisle = _selectedBin.Aisle,
-            Rack = _selectedBin.Rack,
-            ShelfLevel = _selectedBin.ShelfLevel,
-            Bin = _selectedBin.Bin,
-            MaxWeight = _selectedBin.MaxWeight,
-            IsPickable = _selectedBin.IsPickable,
-            IsActive = !_selectedBin.IsActive
-        });
-
-        if (res.IsSuccess)
-        {
-            Toast.Show(_selectedBin.IsActive ? $"Bin {_selectedBin.Code} blocked." : $"Bin {_selectedBin.Code} activated.");
-            await MasterData.RefreshWarehousesAsync();
-            await LoadWarehouseDataAsync();
-        }
-        else
-        {
-            Toast.Show(res.Message, "error");
-        }
     }
 
     private async Task ExportMapCsvAsync()
@@ -477,6 +911,20 @@
         }
         await JS.InvokeVoidAsync("wmsSidebar.downloadCsv", "locations-bin-map.csv", sb.ToString());
         Toast.Show("Exported bin map to CSV.");
+    }
+
+    private static bool IsDockLocation(LocationResponse loc)
+        => loc.Code.Contains("DOCK", StringComparison.OrdinalIgnoreCase);
+
+    private static int ParseNumeric(string? raw, int min, int max, int fallback)
+    {
+        if (!string.IsNullOrWhiteSpace(raw))
+        {
+            var digits = new string(raw.Where(char.IsDigit).ToArray());
+            if (int.TryParse(digits, out var val))
+                return Math.Clamp(val, min, max);
+        }
+        return Math.Clamp(fallback, min, max);
     }
 
     private string GetBinState(LocationResponse loc)
@@ -496,17 +944,50 @@
         if (state == "Available" || state == "Blocked") return 0;
         var bal = _balances.FirstOrDefault(b => b.LocationId == loc.Id);
         if (bal is not null && bal.QtyOnHand > 0)
-        {
-            return Math.Min(100.0, Math.Round((double)bal.QtyOnHand / 10.0, 0));
-        }
-        return 85;
+            return Math.Min(100.0, Math.Round((double)bal.QtyOnHand / 10.0, 1));
+        return 85.0;
     }
 
-    private static string GetStateBadgeClass(string state) => state switch
+    private static string GetBinStatusTone(string state) => state switch
     {
-        "Blocked" => "bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-200/80 dark:border-rose-500/30",
-        "Reserved" => "bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-200/80 dark:border-amber-500/30",
-        "Available" => "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-500/30",
-        _ => "bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-200/80 dark:border-indigo-500/30"
+        "Blocked" => "danger",
+        "Reserved" => "warning",
+        "Available" => "success",
+        _ => "info"
     };
+
+    private static string GetStateDotClass(string state) => state switch
+    {
+        "Blocked" => "bg-[#E11D48]",
+        "Reserved" => "bg-amber-500",
+        "Available" => "bg-emerald-500",
+        _ => "bg-[#EA580C]"
+    };
+
+    private static string GetTileBarClass(string state) => state switch
+    {
+        "Blocked" => "bg-rose-400 dark:bg-rose-500/80",
+        "Reserved" => "bg-amber-400 dark:bg-amber-500/80",
+        "Available" => "bg-emerald-300 dark:bg-emerald-500/50",
+        _ => "bg-[#EA580C] dark:bg-orange-500"
+    };
+
+    private static string GetZoneCompoundClass(string zoneType, bool highlightWarm, string overlayMode)
+    {
+        if (overlayMode == "zone")
+        {
+            return zoneType.ToUpperInvariant() switch
+            {
+                "COLD" => "border-cyan-300 dark:border-cyan-500/40 bg-cyan-50/40 dark:bg-cyan-500/5",
+                "RECEIVING" => "border-sky-300 dark:border-sky-500/40 bg-sky-50/40 dark:bg-sky-500/5",
+                "QUARANTINE" => "border-rose-300 dark:border-rose-500/40 bg-rose-50/40 dark:bg-rose-500/5",
+                "SHIPPING" => "border-amber-300 dark:border-amber-500/40 bg-amber-50/50 dark:bg-amber-500/5",
+                _ => "border-[#FB923C]/70 dark:border-orange-500/40 bg-[#FFF7ED]/50 dark:bg-orange-500/5"
+            };
+        }
+
+        return highlightWarm || zoneType.Equals("QUARANTINE", StringComparison.OrdinalIgnoreCase)
+            ? "border-[#FDBA74] dark:border-orange-500/40 bg-[#FFF7ED]/60 dark:bg-orange-500/5"
+            : "border-[#CBD5E1] dark:border-slate-700/80 bg-white/75 dark:bg-[#141824]/75";
+    }
 }

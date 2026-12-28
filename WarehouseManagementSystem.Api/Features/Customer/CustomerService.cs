@@ -104,6 +104,21 @@ public class CustomerService(
                 return Result<CustomerResponse>.NotFound("Customer not found.");
             }
 
+            if (!string.IsNullOrWhiteSpace(request.Code))
+            {
+                var code = request.Code.Trim().ToUpperInvariant();
+                if (!string.Equals(code, entity.Code, StringComparison.OrdinalIgnoreCase))
+                {
+                    var codeExists = await db.TblCustomers.AsNoTracking().AnyAsync(c => c.Id != id && c.Code == code, cancellationToken);
+                    if (codeExists)
+                    {
+                        return Result<CustomerResponse>.Conflict("Customer code already exists.");
+                    }
+
+                    entity.Code = code;
+                }
+            }
+
             entity.Name = request.Name.Trim();
             entity.Phone = request.Phone?.Trim();
             entity.Email = request.Email?.Trim();

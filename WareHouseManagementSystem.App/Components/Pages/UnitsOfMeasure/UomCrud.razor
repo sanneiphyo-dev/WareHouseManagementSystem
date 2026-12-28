@@ -1,6 +1,8 @@
 @page "/uoms/{Id:int}"
 @page "/uoms/{Id:int}/edit"
+@implements IDisposable
 @using System.ComponentModel.DataAnnotations
+@using WarehouseManagementSystem.Api.Features.Inventory
 @using WarehouseManagementSystem.Api.Features.MasterData
 @using WareHouseManagementSystem.App.Services
 @inject WmsApiClient WmsApi
@@ -11,117 +13,367 @@
 
 <PageTitle>@PageHeading · KargoCore</PageTitle>
 
-<EntityCardShell PageTitle="@PageHeading"
-                 Subtitle="@PageSubtitle"
-                 IsLoading="@_loading"
-                 NotFound="@(_item is null)"
-                 NotFoundMessage="Unit of Measure not found."
-                 BackUrl="/uoms"
-                 AvatarText="@(_item?.Code ?? "UM")"
-                 EntityTitle="@(_item?.Name ?? "")"
-                 CodeBadge="@(_item?.Code)"
-                 StatusLabel="Active">
-    <BodyContent>
-        @if (Mode == "detail" && _item is not null)
+@if (Mode == "detail")
+{
+    <div class="space-y-5 max-w-[1040px]">
+        <div>
+            <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50">@PageHeading</h1>
+            <p class="text-[13px] text-slate-500 dark:text-slate-400 mt-1">@PageSubtitle</p>
+        </div>
+
+        @if (_loading)
         {
-            var prodCount = MasterData.Products.Count(p => p.BaseUomId == Id);
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <DetailInfoTile Label="UOM Code" Value="@_item.Code" Monospace="true" Icon="hash" />
-                <DetailInfoTile Label="Products Using Base UOM" Value="@($"{prodCount} products")" Icon="box" />
+            <div class="space-y-5 animate-pulse">
+                <div class="bg-white dark:bg-[#141824] rounded-[14px] border border-[#E2E8F0] dark:border-slate-800 h-28"></div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    @for (var i = 0; i < 4; i++)
+                    {
+                        <div class="bg-white dark:bg-[#141824] rounded-[12px] border border-[#E2E8F0] dark:border-slate-800 h-20"></div>
+                    }
+                </div>
+                <div class="bg-white dark:bg-[#141824] rounded-[14px] border border-[#E2E8F0] dark:border-slate-800 h-56"></div>
             </div>
         }
-        else if (Mode == "edit" && _item is not null)
+        else if (_item is null)
         {
-            <EditForm id="uom-edit-form" Model="_form" OnValidSubmit="SaveAsync" class="space-y-5">
-                <DataAnnotationsValidator />
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-[1.15rem]">
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Code <span class="text-[#E11D48]">*</span></label>
-                        <InputText @bind-Value="_form.Code"
-                                   class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm font-mono uppercase text-slate-900 dark:text-slate-100 focus:border-[#4F46E5] focus:ring-[3px] focus:ring-[#4F46E5]/12 focus:outline-none" />
-                        <ValidationMessage For="() => _form.Code" class="text-xs text-[#E11D48] mt-1" />
+            <div class="bg-white dark:bg-[#141824] rounded-[14px] border border-[#E2E8F0] dark:border-slate-800 p-10 text-center space-y-3">
+                <p class="text-sm font-medium text-slate-600 dark:text-slate-300">Unit of Measure not found.</p>
+                <BackButton FallbackUrl="/uoms" />
+            </div>
+        }
+        else
+        {
+            var linkedProducts = MasterData.Products
+                .Where(p => p.BaseUomId == Id)
+                .OrderBy(p => p.Sku)
+                .ToList();
+            var activeCount = linkedProducts.Count(p => p.IsActive);
+            var batchSerialCount = linkedProducts.Count(p => !string.Equals(p.TrackingType, "NONE", StringComparison.OrdinalIgnoreCase));
+            var avatarCode = _item.Code.Length >= 2 ? _item.Code[..Math.Min(3, _item.Code.Length)].ToUpperInvariant() : "UM";
+
+            <!-- Hero Card -->
+            <DetailHeroBanner AvatarText="@avatarCode"
+                              Title="@_item.Name"
+                              CodeBadge="@_item.Code"
+                              StatusLabel="Active">
+                <SubtitleContent>
+                    <span class="inline-flex items-center gap-1.5">
+                        <svg class="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v17.25m0 0c-1.472 0-2.882.265-4.185.75M12 20.25c1.472 0 2.882.265 4.185.75M18.75 4.97A48.416 48.416 0 0012 4.5c-2.291 0-4.545.16-6.75.47m13.5 0c1.01.143 2.01.317 3 .52m-3-.52l2.62 10.726c.122.499-.106 1.028-.589 1.202a5.988 5.988 0 01-2.031.352 5.988 5.988 0 01-2.031-.352c-.483-.174-.711-.703-.59-1.202L18.75 4.971zm-16.5.52c.99-.203 1.99-.377 3-.52m0 0l2.62 10.726c.122.499-.106 1.028-.589 1.202a5.989 5.989 0 01-2.031.352 5.989 5.989 0 01-2.031-.352c-.483-.174-.711-.703-.59-1.202L5.25 4.971z" />
+                        </svg>
+                        <span>Base Unit of Measure • Catalog &amp; Inventory Standard</span>
+                    </span>
+                </SubtitleContent>
+                <RightContent>
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F8FAFC] dark:bg-[#0f1320] border border-[#E2E8F0] dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 tabular-nums">
+                        <svg class="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="m21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" />
+                        </svg>
+                        <span>@($"{linkedProducts.Count} {(linkedProducts.Count == 1 ? "Product" : "Products")} Linked")</span>
+                    </span>
+                    <span class="px-3 py-1.5 rounded-lg bg-[#F8FAFC] dark:bg-[#0f1320] border border-[#E2E8F0] dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                        Base Unit
+                    </span>
+                </RightContent>
+            </DetailHeroBanner>
+
+            <!-- 4 KPI Cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-white dark:bg-[#141824] rounded-[12px] border border-[#E2E8F0] dark:border-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.03)] px-4 py-3.5 flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-lg bg-[#F8FAFC] dark:bg-[#0f1320] border border-[#E2E8F0] dark:border-slate-700 text-slate-500 dark:text-slate-400 flex items-center justify-center shrink-0">
+                        <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M17.25 6.75L22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3l-4.5 16.5" />
+                        </svg>
                     </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Unit Name <span class="text-[#E11D48]">*</span></label>
-                        <InputText @bind-Value="_form.Name"
-                                   class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#4F46E5] focus:ring-[3px] focus:ring-[#4F46E5]/12 focus:outline-none" />
-                        <ValidationMessage For="() => _form.Name" class="text-xs text-[#E11D48] mt-1" />
+                    <div class="min-w-0">
+                        <div class="text-xs text-slate-500 dark:text-slate-400">UOM Code</div>
+                        <div class="text-sm font-bold font-mono text-slate-900 dark:text-slate-50 truncate">@_item.Code</div>
                     </div>
                 </div>
-                @if (!string.IsNullOrWhiteSpace(_error))
-                {
-                    <div class="p-3 rounded-lg bg-[#FFE4E6] dark:bg-rose-500/10 text-xs font-medium text-[#BE123C] dark:text-rose-400">@_error</div>
-                }
-            </EditForm>
-        }
-        else if (_item is not null)
-        {
-            <div class="p-4 rounded-[10px] bg-[#FFE4E6]/70 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-xs text-[#BE123C] dark:text-rose-300">
-                <strong>Destructive Action:</strong> Deleting UOM <strong>@_item.Name</strong> (@_item.Code) cannot be undone. UOMs referenced by existing products cannot be deleted.
+
+                <div class="bg-white dark:bg-[#141824] rounded-[12px] border border-[#E2E8F0] dark:border-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.03)] px-4 py-3.5 flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-lg bg-[#F8FAFC] dark:bg-[#0f1320] border border-[#E2E8F0] dark:border-slate-700 text-slate-500 dark:text-slate-400 flex items-center justify-center shrink-0">
+                        <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="m21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" />
+                        </svg>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="text-xs text-slate-500 dark:text-slate-400">Products Using Unit</div>
+                        <div class="text-sm font-bold text-slate-900 dark:text-slate-50 tabular-nums">@($"{linkedProducts.Count} {(linkedProducts.Count == 1 ? "Product" : "Products")}")</div>
+                    </div>
+                </div>
+
+                <div class="bg-white dark:bg-[#141824] rounded-[12px] border border-[#E2E8F0] dark:border-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.03)] px-4 py-3.5 flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-full bg-[#DCFCE7] dark:bg-emerald-500/15 text-[#15803D] dark:text-emerald-400 flex items-center justify-center shrink-0">
+                        <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="text-xs text-slate-500 dark:text-slate-400">Active SKUs</div>
+                        <div class="text-sm font-bold text-slate-900 dark:text-slate-50 tabular-nums">@($"{activeCount} Active")</div>
+                    </div>
+                </div>
+
+                <div class="bg-white dark:bg-[#141824] rounded-[12px] border border-[#E2E8F0] dark:border-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.03)] px-4 py-3.5 flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-lg bg-[#FFF7ED] dark:bg-orange-500/15 border border-[#FED7AA] dark:border-orange-500/30 text-[#C2410C] dark:text-orange-300 flex items-center justify-center shrink-0">
+                        <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 013.75 9.375v-4.5zM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 01-1.125-1.125v-4.5zM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0113.5 9.375v-4.5z" />
+                        </svg>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="text-xs text-slate-500 dark:text-slate-400">Batch / Serial SKUs</div>
+                        <div class="text-sm font-bold text-slate-900 dark:text-slate-50 tabular-nums">@($"{batchSerialCount} Tracked")</div>
+                    </div>
+                </div>
             </div>
-        }
-    </BodyContent>
 
-    <FooterLeft>
-        <BackButton FallbackUrl="/uoms" />
-    </FooterLeft>
+            <!-- Navigation Tabs -->
+            <div class="flex items-center gap-6 border-b border-[#E2E8F0] dark:border-slate-800 text-xs font-medium overflow-x-auto" role="tablist">
+                @foreach (var tab in new[]
+                {
+                    ("overview", "Overview"),
+                    ("products", $"Linked Products ({linkedProducts.Count})"),
+                    ("activity", "Activity Log")
+                })
+                {
+                    var key = tab.Item1;
+                    var isTabActive = _activeTab == key;
+                    <button type="button"
+                            role="tab"
+                            aria-selected="@isTabActive"
+                            class="pb-3 border-b-2 whitespace-nowrap transition-colors cursor-pointer @(isTabActive ? "border-[#EA580C] text-[#C2410C] dark:text-orange-400 font-semibold" : "border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200")"
+                            @onclick="() => SelectDetailTab(key)">
+                        @tab.Item2
+                    </button>
+                }
+            </div>
 
-    <FooterRight>
-        @if (Mode == "detail")
-        {
-            @if (AuthSession.HasPermission("product:manage"))
+            <!-- Tab Content -->
+            @if (_activeTab == "overview")
             {
-                <a href="@($"/uoms/{Id}/edit")" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold shadow-xs transition-colors"><span>Edit</span></a>
-                <button type="button" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer" @onclick="OpenDeleteModal"><span>Delete</span></button>
+                <section class="bg-white dark:bg-[#141824] rounded-[14px] border border-[#E2E8F0] dark:border-slate-800 shadow-[0_1px_3px_rgba(15,23,42,0.04)] p-6">
+                    <h3 class="text-sm font-bold text-slate-900 dark:text-slate-50 mb-4">Unit Configuration</h3>
+                    <dl class="grid grid-cols-1 md:grid-cols-2 gap-x-10 text-xs">
+                        <div class="grid grid-cols-12 gap-3 py-3 border-b border-slate-100 dark:border-slate-800/80">
+                            <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">UOM Name</dt>
+                            <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-semibold">@_item.Name</dd>
+                        </div>
+                        <div class="grid grid-cols-12 gap-3 py-3 border-b border-slate-100 dark:border-slate-800/80">
+                            <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">Unit Role</dt>
+                            <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-medium">Base Unit of Measure</dd>
+                        </div>
+                        <div class="grid grid-cols-12 gap-3 py-3 border-b border-slate-100 dark:border-slate-800/80">
+                            <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">UOM Code</dt>
+                            <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-mono font-semibold">@_item.Code</dd>
+                        </div>
+                        <div class="grid grid-cols-12 gap-3 py-3 border-b border-slate-100 dark:border-slate-800/80">
+                            <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">Linked SKUs</dt>
+                            <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-medium tabular-nums">@($"{linkedProducts.Count} products ({activeCount} active)")</dd>
+                        </div>
+                        <div class="grid grid-cols-12 gap-3 py-3 md:border-b-0 border-b border-slate-100 dark:border-slate-800/80">
+                            <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">Inventory Tracking</dt>
+                            <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-medium">@($"{batchSerialCount} batch/serial · {linkedProducts.Count - batchSerialCount} standard")</dd>
+                        </div>
+                        <div class="grid grid-cols-12 gap-3 py-3 items-center">
+                            <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">Status</dt>
+                            <dd class="col-span-7 inline-flex items-center gap-2 font-semibold text-slate-900 dark:text-slate-100">
+                                <span class="w-2 h-2 rounded-full bg-emerald-500" aria-hidden="true"></span>
+                                <span>Active</span>
+                            </dd>
+                        </div>
+                    </dl>
+                </section>
             }
+            else if (_activeTab == "products")
+            {
+                var safeProdPage = Math.Clamp(_prodPage, 1, Math.Max(1, (int)Math.Ceiling(linkedProducts.Count / (double)PageSize)));
+                var pagedProds = linkedProducts.Skip((safeProdPage - 1) * PageSize).Take(PageSize).ToList();
+
+                <section class="bg-white dark:bg-[#141824] rounded-[14px] border border-[#E2E8F0] dark:border-slate-800 shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
+                    <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                        <h3 class="text-sm font-bold text-slate-900 dark:text-slate-50">Products Using @_item.Code (@linkedProducts.Count)</h3>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="sh-table">
+                            <thead>
+                                <tr>
+                                    <th class="w-14">Sr.</th>
+                                    <th>SKU</th>
+                                    <th>Product Name</th>
+                                    <th>Category</th>
+                                    <th>Tracking</th>
+                                    <th class="text-right">Reorder</th>
+                                    <th>Status</th>
+                                    <th class="text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @if (pagedProds.Count == 0)
+                                {
+                                    <tr><td colspan="8" class="py-10 text-center text-xs text-slate-500">No products currently use @_item.Code as their base UOM.</td></tr>
+                                }
+                                else
+                                {
+                                    @for (var idx = 0; idx < pagedProds.Count; idx++)
+                                    {
+                                        var p = pagedProds[idx];
+                                        var sr = ((safeProdPage - 1) * PageSize) + idx + 1;
+                                        var catName = p.CategoryId.HasValue
+                                            ? MasterData.Categories.FirstOrDefault(c => c.Id == p.CategoryId.Value)?.Name ?? "—"
+                                            : "Uncategorized";
+                                        <tr>
+                                            <td class="font-mono text-xs text-slate-500 tabular-nums">@sr</td>
+                                            <td class="font-mono text-xs font-semibold text-[#C2410C] dark:text-orange-400">@p.Sku</td>
+                                            <td class="font-medium text-slate-900 dark:text-slate-100">@p.Name</td>
+                                            <td class="text-xs text-slate-600 dark:text-slate-300">@catName</td>
+                                            <td><StatusBadge Label="@p.TrackingType" Tone="info" ShowDot="false" /></td>
+                                            <td class="text-right tabular-nums">@p.ReorderLevel.ToString("#,##0")</td>
+                                            <td><StatusBadge Label="@(p.IsActive ? "Active" : "Inactive")" /></td>
+                                            <td class="text-right whitespace-nowrap">
+                                                <RowActionButtons ShowView="true"
+                                                                  ShowEdit="@AuthSession.HasPermission("product:manage")"
+                                                                  ShowDelete="false"
+                                                                  OnView='() => Nav.NavigateTo($"/products/{p.Id}")'
+                                                                  OnEdit='() => Nav.NavigateTo($"/products/{p.Id}/edit")' />
+                                            </td>
+                                        </tr>
+                                    }
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                    <PaginationBar CurrentPage="@safeProdPage" TotalCount="@linkedProducts.Count" PageSize="@PageSize" OnPageChanged="p => _prodPage = p" />
+                </section>
+            }
+            else
+            {
+                <section class="bg-white dark:bg-[#141824] rounded-[14px] border border-[#E2E8F0] dark:border-slate-800 shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
+                    <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800">
+                        <h3 class="text-sm font-bold text-slate-900 dark:text-slate-50">UOM Activity Log</h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Recent stock movements for products measured in @_item.Code</p>
+                    </div>
+                    <MovementHistoryTabTable Movements="_movements"
+                                            Products="MasterData.Products"
+                                            CanViewLedger="@AuthSession.HasPermission("inventory:ledger")"
+                                            EmptyMessage="No stock movements recorded for products using this UOM yet." />
+                </section>
+            }
+
+            <!-- Footer Bar -->
+            <DetailFooterBar FallbackUrl="/uoms"
+                             EditUrl="@($"/uoms/{Id}/edit")"
+                             CanEdit="@AuthSession.HasPermission("product:manage")"
+                             CanDelete="@AuthSession.HasPermission("product:manage")"
+                             OnDeleteClick="OpenDeleteModal" />
         }
-        else if (Mode == "edit")
-        {
+    </div>
+}
+else
+{
+    <EntityCardShell PageTitle="@PageHeading"
+                     Subtitle="@PageSubtitle"
+                     IsLoading="@_loading"
+                     NotFound="@(_item is null)"
+                     NotFoundMessage="Unit of Measure not found."
+                     BackUrl="/uoms"
+                     IsEditing="true"
+                     AvatarText="@(_item?.Code ?? "UM")"
+                     EntityTitle="@(_item?.Name ?? "")"
+                     CodeBadge="@(_item?.Code)"
+                     StatusLabel="Active">
+        <BodyContent>
+            @if (_item is not null)
+            {
+                <EditForm id="uom-edit-form" Model="_form" OnValidSubmit="SaveAsync" class="space-y-5">
+                    <DataAnnotationsValidator />
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-[1.15rem]">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Code <span class="text-[#E11D48]">*</span></label>
+                            <InputText @bind-Value="_form.Code"
+                                       class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm font-mono uppercase text-slate-900 dark:text-slate-100 focus:border-[#EA580C] focus:ring-[3px] focus:ring-[#EA580C]/15 focus:outline-none" />
+                            <ValidationMessage For="() => _form.Code" class="text-xs text-[#E11D48] mt-1" />
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Unit Name <span class="text-[#E11D48]">*</span></label>
+                            <InputText @bind-Value="_form.Name"
+                                       class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#EA580C] focus:ring-[3px] focus:ring-[#EA580C]/15 focus:outline-none" />
+                            <ValidationMessage For="() => _form.Name" class="text-xs text-[#E11D48] mt-1" />
+                        </div>
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(_error))
+                    {
+                        <div class="p-3 rounded-lg bg-[#FFE4E6] dark:bg-rose-500/10 text-xs font-medium text-[#BE123C] dark:text-rose-400">@_error</div>
+                    }
+                </EditForm>
+            }
+        </BodyContent>
+
+        <FooterLeft>
+            <BackButton FallbackUrl="/uoms" />
+        </FooterLeft>
+
+        <FooterRight>
             @if (AuthSession.HasPermission("product:manage"))
             {
                 <button type="button" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer" @onclick="OpenDeleteModal"><span>Delete</span></button>
             }
             <button type="submit" form="uom-edit-form" disabled="@_busy"
-                    class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-60 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer">
+                    class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] disabled:opacity-60 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer">
                 <span>@(_busy ? "Saving..." : "Save Changes")</span>
             </button>
-        }
-    </FooterRight>
-</EntityCardShell>
+        </FooterRight>
+    </EntityCardShell>
+}
 
 <ConfirmDeleteModal IsOpen="@_deleteModalOpen"
                     Title="Delete Unit of Measure"
-                    Message="@($"Are you sure you want to delete unit {_item?.Name} ({_item?.Code})? This action cannot be undone.")"
+                    Message="@($"Delete UOM \"{_item?.Code}\"?")"
                     ErrorMessage="@_deleteError"
                     IsBusy="@_busy"
                     OnCancel="CloseDeleteModal"
                     OnConfirm="DeleteAsync" />
 
 @code {
+    private const int PageSize = 5;
+
     [Parameter] public int Id { get; set; }
-    private string Mode => Nav.ToBaseRelativePath(Nav.Uri).Trim('/').ToLowerInvariant() switch
+    private string Mode => Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].Trim('/').ToLowerInvariant() switch
     {
         var p when p.EndsWith("/edit") => "edit",
         _ => "detail"
     };
 
+    protected override void OnInitialized() => Nav.LocationChanged += HandleLocationChanged;
+    private void HandleLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        _error = null;
+        _ = InvokeAsync(StateHasChanged);
+    }
+    public void Dispose() => Nav.LocationChanged -= HandleLocationChanged;
+
     private string PageHeading => Mode == "edit" ? "Edit Unit of Measure" : "UOM Details";
     private string PageSubtitle => Mode == "edit"
         ? "Update unit code and display name."
-        : "View unit code and product usage.";
+        : "View unit specifications, base assignment, and product usage across inventory.";
 
     private bool _loading = true;
     private bool _busy;
     private bool _deleteModalOpen;
     private string? _error;
     private string? _deleteError;
+    private string _activeTab = "overview";
+    private int _prodPage = 1;
     private UomResponse? _item;
+    private IReadOnlyList<StockMovementResponse> _movements = [];
     private UomFormModel _form = new();
 
     protected override async Task OnParametersSetAsync()
     {
         _loading = true;
         _error = null;
+        _activeTab = "overview";
+        _prodPage = 1;
         try
         {
             await MasterData.EnsureLoadedAsync();
@@ -129,9 +381,32 @@
             if (_item is not null)
             {
                 _form = new UomFormModel { Code = _item.Code, Name = _item.Name };
+
+                var uomProdIds = MasterData.Products
+                    .Where(p => p.BaseUomId == Id)
+                    .Select(p => p.Id)
+                    .ToHashSet();
+
+                if (AuthSession.HasPermission("inventory:ledger") && uomProdIds.Count > 0)
+                {
+                    var movRes = await WmsApi.GetRecentMovementsAsync(null, 100);
+                    _movements = movRes.IsSuccess && movRes.Data is not null
+                        ? movRes.Data.Items.Where(m => uomProdIds.Contains(m.ProductId)).ToList()
+                        : [];
+                }
+                else
+                {
+                    _movements = [];
+                }
             }
         }
         finally { _loading = false; }
+    }
+
+    private void SelectDetailTab(string tab)
+    {
+        _activeTab = tab;
+        _prodPage = 1;
     }
 
     private async Task SaveAsync()

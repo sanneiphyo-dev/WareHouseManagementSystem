@@ -1,10 +1,13 @@
 @page "/profile"
 @using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Components.Forms
+@using WarehouseManagementSystem.Api.Features.Auth
 @using WareHouseManagementSystem.Database.Shared
 @inject AuthSessionService AuthSession
 @inject WmsApiClient Api
 @inject MasterDataCacheService MasterData
 @inject ToastService Toast
+@inject UserAvatarService UserAvatars
 
 <PageTitle>User Profile · KargoCore</PageTitle>
 
@@ -13,128 +16,572 @@
     <div>
         <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50">User Profile</h1>
         <p class="text-[13px] text-slate-500 dark:text-slate-400 mt-1">
-            Manage your personal details and view your account assignment.
+            View your account details, role assignment, and warehouse permissions.
         </p>
     </div>
 
-    <!-- Single Profile Information Card (max-width: 780px) -->
-    <section class="max-w-[780px] bg-white dark:bg-[#141824] rounded-[14px] border border-[#E2E8F0] dark:border-slate-800 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex flex-col overflow-hidden">
-        <div class="px-6 py-4 border-b border-[#F1F5F9] dark:border-slate-800 flex items-start gap-3">
-            <svg class="w-5 h-5 text-slate-500 dark:text-slate-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
-            </svg>
-            <div>
-                <h2 class="text-[15px] font-bold text-slate-900 dark:text-slate-50">Profile Information</h2>
-                <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    Update your contact details and view your account assignment.
-                </p>
+    <!-- Top Profile Summary Banner Card -->
+    <section class="max-w-[780px] bg-white dark:bg-[#141824] rounded-[14px] border border-[#E2E8F0] dark:border-slate-800 shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
+        <div class="h-1.5 w-full bg-gradient-to-r from-[#EA580C] via-[#F97316] to-[#FB923C]" aria-hidden="true"></div>
+
+        @if (_loading)
+        {
+            <div class="px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-5 animate-pulse">
+                <div class="flex items-center gap-4">
+                    <div class="w-16 h-16 rounded-full bg-slate-200 dark:bg-slate-800 shrink-0"></div>
+                    <div class="space-y-2">
+                        <div class="h-5 w-44 bg-slate-200 dark:bg-slate-800 rounded"></div>
+                        <div class="h-3.5 w-24 bg-slate-100 dark:bg-slate-800/80 rounded"></div>
+                        <div class="flex items-center gap-2 pt-0.5">
+                            <div class="h-5 w-20 bg-slate-100 dark:bg-slate-800/80 rounded-full"></div>
+                            <div class="h-5 w-16 bg-slate-100 dark:bg-slate-800/80 rounded-full"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="space-y-2 sm:items-end flex flex-col">
+                    <div class="h-3.5 w-32 bg-slate-100 dark:bg-slate-800/80 rounded"></div>
+                    <div class="h-3.5 w-40 bg-slate-100 dark:bg-slate-800/80 rounded"></div>
+                    <div class="h-3.5 w-36 bg-slate-100 dark:bg-slate-800/80 rounded"></div>
+                </div>
             </div>
-        </div>
+        }
+        else
+        {
+            <div class="px-6 py-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5">
+                <div class="flex items-center gap-4 min-w-0">
+                    <!-- Avatar + Camera Upload Control -->
+                    <div class="relative shrink-0">
+                        @if (!string.IsNullOrWhiteSpace(_avatarUrl))
+                        {
+                            <img src="@_avatarUrl"
+                                 alt="@_snapshot.FullName"
+                                 class="w-16 h-16 rounded-full object-cover ring-2 ring-[#EA580C]/20 dark:ring-orange-500/30 bg-slate-100 dark:bg-slate-800" />
+                        }
+                        else
+                        {
+                            <div class="w-16 h-16 rounded-full bg-gradient-to-br from-[#EA580C] to-[#F97316] text-white font-bold text-lg flex items-center justify-center ring-2 ring-[#EA580C]/20 dark:ring-orange-500/30 select-none">
+                                @GetInitials(_snapshot.FullName, _snapshot.Username)
+                            </div>
+                        }
 
-        <EditForm id="profile-info-form" Model="_profileForm" OnValidSubmit="SaveProfileAsync" class="flex-1 flex flex-col">
-            <DataAnnotationsValidator />
-            <div class="p-6 flex-1">
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-4">
-                    <div>
-                        <label for="pf-fullname" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                            Full Name <span class="text-[#E11D48]">*</span>
+                        <label for="profile-avatar-upload"
+                               title="Upload profile photo (JPG, PNG, WebP up to 2 MB)"
+                               class="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-white dark:bg-[#1E293B] border border-[#CBD5E1] dark:border-slate-700 shadow-xs flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-[#EA580C] dark:hover:text-orange-400 hover:border-[#EA580C]/50 transition-colors cursor-pointer">
+                            @if (_uploadingAvatar)
+                            {
+                                <span class="w-3 h-3 border-2 border-[#EA580C]/30 border-t-[#EA580C] rounded-full animate-spin"></span>
+                            }
+                            else
+                            {
+                                <svg class="w-3.5 h-3.5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z" />
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0z" />
+                                </svg>
+                            }
+                            <span class="sr-only">Upload profile photo</span>
                         </label>
-                        <InputText id="pf-fullname"
-                                   @bind-Value="_profileForm.FullName"
-                                   class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#4F46E5] focus:ring-[3px] focus:ring-[#4F46E5]/12 focus:outline-none" />
-                        <ValidationMessage For="() => _profileForm.FullName" class="text-xs text-[#E11D48] mt-1" />
+                        <InputFile id="profile-avatar-upload"
+                                   OnChange="OnAvatarSelectedAsync"
+                                   accept=".jpg,.jpeg,.png,.webp"
+                                   disabled="@_uploadingAvatar"
+                                   class="sr-only" />
                     </div>
 
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Username</label>
-                        <div class="relative flex items-center">
-                            <input type="text"
-                                   readonly
-                                   value="@(AuthSession.User?.Username ?? "")"
-                                   class="w-full pl-3.5 pr-9 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-[#F1F5F9] dark:bg-slate-800/70 text-sm text-slate-500 dark:text-slate-400 cursor-not-allowed focus:outline-none" />
-                            <svg class="w-4 h-4 text-slate-400 absolute right-3 pointer-events-none" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
-                            </svg>
-                        </div>
-                    </div>
-
-                    <div>
-                        <label for="pf-email" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Email Address</label>
-                        <InputText id="pf-email"
-                                   type="email"
-                                   @bind-Value="_profileForm.Email"
-                                   class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#4F46E5] focus:ring-[3px] focus:ring-[#4F46E5]/12 focus:outline-none" />
-                        <ValidationMessage For="() => _profileForm.Email" class="text-xs text-[#E11D48] mt-1" />
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Warehouse</label>
-                        <div class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-[#F1F5F9] dark:bg-slate-800/70 text-sm text-slate-700 dark:text-slate-200">
-                            <svg class="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 21h19.5m-18-18v18m10.5-18v18m6-13.5V21M6.75 6.75h.75m-.75 3h.75m-.75 3h.75m3-6h.75m-.75 3h.75m-.75 3h.75M6.75 21v-3.375c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21" />
-                            </svg>
-                            <span class="truncate font-medium">@_defaultWarehouseName</span>
-                        </div>
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Assigned Role</label>
-                        <div class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-[#F1F5F9] dark:bg-slate-800/70 text-sm text-slate-700 dark:text-slate-200">
-                            <svg class="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
-                            </svg>
-                            <span class="truncate font-medium">@(AuthSession.User?.Roles.FirstOrDefault() ?? "User")</span>
-                        </div>
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Account Status</label>
-                        <div class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-[#F1F5F9] dark:bg-slate-800/70 text-sm text-slate-700 dark:text-slate-200">
-                            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0" aria-hidden="true"></span>
-                            <span class="font-medium">Active</span>
+                    <!-- User Name, Username & Role/Status Pills -->
+                    <div class="min-w-0">
+                        <h2 class="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-50 truncate">
+                            @(string.IsNullOrWhiteSpace(_snapshot.FullName) ? _snapshot.Username : _snapshot.FullName)
+                        </h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">@($"@{_snapshot.Username}")</p>
+                        <div class="flex flex-wrap items-center gap-2 mt-2">
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#FFF7ED] dark:bg-orange-500/15 border border-[#FED7AA] dark:border-orange-500/30 text-xs font-semibold text-[#C2410C] dark:text-orange-300">
+                                @(string.IsNullOrWhiteSpace(_snapshot.RoleName) ? "Unassigned" : _snapshot.RoleName)
+                            </span>
+                            <StatusBadge Label="@(_snapshot.IsActive ? "Active" : "Inactive")" />
                         </div>
                     </div>
                 </div>
 
-                @if (!string.IsNullOrWhiteSpace(_profileError))
-                {
-                    <div class="mt-4 p-3 rounded-lg bg-[#FFE4E6] dark:bg-rose-500/10 text-xs font-medium text-[#BE123C] dark:text-rose-400">@_profileError</div>
-                }
+                <!-- Right Summary Metadata -->
+                <div class="grid grid-cols-1 gap-1 text-xs sm:text-right shrink-0 border-t sm:border-t-0 border-[#F1F5F9] dark:border-slate-800 pt-3 sm:pt-0">
+                    <div class="text-slate-500 dark:text-slate-400">
+                        <span>Joined:</span>
+                        <span class="font-semibold text-slate-700 dark:text-slate-200 tabular-nums ml-1">@(_snapshot.CreatedAt != default ? _snapshot.CreatedAt.ToString("yyyy-MM-dd") : "—")</span>
+                    </div>
+                    <div class="text-slate-500 dark:text-slate-400">
+                        <span>Access:</span>
+                        <span class="font-semibold text-slate-700 dark:text-slate-200 ml-1">@(string.IsNullOrWhiteSpace(_snapshot.WarehouseName) ? "All Warehouses" : _snapshot.WarehouseName)</span>
+                    </div>
+                    <div class="text-slate-500 dark:text-slate-400">
+                        <span>Email:</span>
+                        <span class="font-semibold text-slate-700 dark:text-slate-200 break-all ml-1">@(string.IsNullOrWhiteSpace(_snapshot.Email) ? "—" : _snapshot.Email)</span>
+                    </div>
+                </div>
+            </div>
+        }
+    </section>
+
+    <!-- Single Profile Information Card (max-width: 780px) -->
+    <section class="max-w-[780px] bg-white dark:bg-[#141824] rounded-[14px] border border-[#E2E8F0] dark:border-slate-800 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex flex-col overflow-hidden">
+        <!-- Card Header -->
+        <div class="px-6 py-4 border-b border-[#F1F5F9] dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-start gap-3 min-w-0">
+                <svg class="w-5 h-5 text-slate-500 dark:text-slate-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
+                </svg>
+                <div class="min-w-0">
+                    <h2 class="text-[15px] font-bold text-slate-900 dark:text-slate-50">Profile Information</h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                        @(_isEditing
+                            ? "All fields are unlocked. Save your changes or cancel to discard."
+                            : "Click Edit Profile to unlock and update your profile details.")
+                    </p>
+                </div>
             </div>
 
-            <div class="mt-auto px-6 py-4 bg-[#F8FAFC] dark:bg-[#0f1320] border-t border-[#E2E8F0] dark:border-slate-800 flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3">
-                <BackButton FallbackUrl="/" />
-                <button type="submit"
-                        disabled="@_savingProfile"
-                        class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-60 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer">
-                    @if (_savingProfile)
-                    {
-                        <span class="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin"></span>
-                    }
-                    <span>@(_savingProfile ? "Saving..." : "Save Profile")</span>
-                </button>
+            @if (_isEditing)
+            {
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-50 dark:bg-orange-500/15 border border-orange-200 dark:border-orange-500/30 text-[11px] font-semibold text-[#C2410C] dark:text-orange-300 shrink-0">
+                    <!-- Open / Unlocked Padlock Icon -->
+                    <svg class="w-3.5 h-3.5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 10.5V6.75a4.5 4.5 0 119 0v3.75M3.75 21.75h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H3.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+                    </svg>
+                    <span>Editing Mode — All fields unlocked</span>
+                </span>
+            }
+            else
+            {
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F1F5F9] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 text-[11px] font-semibold text-slate-600 dark:text-slate-300 shrink-0">
+                    <!-- Closed Padlock Icon -->
+                    <svg class="w-3.5 h-3.5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+                    </svg>
+                    <span>Read-Only • Click Edit to modify</span>
+                </span>
+            }
+        </div>
+
+        @if (_loading)
+        {
+            <div class="p-6 grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-4 animate-pulse">
+                @for (var i = 0; i < 6; i++)
+                {
+                    <div class="space-y-1.5">
+                        <div class="h-3 w-24 bg-slate-200 dark:bg-slate-800 rounded"></div>
+                        <div class="h-10 w-full bg-slate-100 dark:bg-slate-800/70 rounded-lg"></div>
+                    </div>
+                }
             </div>
-        </EditForm>
+        }
+        else
+        {
+            <EditForm id="profile-info-form" Model="_profileForm" OnValidSubmit="SaveProfileAsync" class="flex-1 flex flex-col">
+                <DataAnnotationsValidator />
+                <div class="p-6 flex-1">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-4">
+                        <!-- Full Name -->
+                        <div>
+                            <label for="pf-fullname" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                                Full Name @if (_isEditing) { <span class="text-[#E11D48]">*</span> }
+                            </label>
+                            @if (_isEditing)
+                            {
+                                <input id="pf-fullname"
+                                       @ref="_fullNameRef"
+                                       type="text"
+                                       @bind="_profileForm.FullName"
+                                       @bind:event="oninput"
+                                       class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#EA580C] focus:ring-[3px] focus:ring-[#EA580C]/15 focus:outline-none transition-colors" />
+                                <ValidationMessage For="() => _profileForm.FullName" class="text-xs text-[#E11D48] mt-1" />
+                            }
+                            else
+                            {
+                                <div class="relative flex items-center">
+                                    <input id="pf-fullname"
+                                           type="text"
+                                           disabled
+                                           value="@_snapshot.FullName"
+                                           class="w-full pl-3.5 pr-9 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-[#F1F5F9] dark:bg-slate-800/70 text-sm text-slate-500 dark:text-slate-400 cursor-not-allowed" />
+                                    <svg class="w-4 h-4 text-slate-400 absolute right-3 pointer-events-none" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+                                    </svg>
+                                </div>
+                            }
+                        </div>
+
+                        <!-- Username -->
+                        <div>
+                            <label for="pf-username" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                                Username @if (_isEditing) { <span class="text-[#E11D48]">*</span> }
+                            </label>
+                            @if (_isEditing)
+                            {
+                                <input id="pf-username"
+                                       type="text"
+                                       spellcheck="false"
+                                       value="@_profileForm.Username"
+                                       onkeydown="if (event.key === ' ') event.preventDefault();"
+                                       onpaste="const el = this; setTimeout(() => { const cleaned = el.value.replace(/[^a-zA-Z0-9]/g, ''); if (el.value !== cleaned) { el.value = cleaned; el.dispatchEvent(new Event('input', { bubbles: true })); } }, 0);"
+                                       onblur="this.value = this.value.replace(/[^a-zA-Z0-9]/g, '');"
+                                       @onchange="OnProfileUsernameInput"
+                                       @oninput="OnProfileUsernameInput"
+                                       class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm font-mono text-slate-900 dark:text-slate-100 focus:border-[#EA580C] focus:ring-[3px] focus:ring-[#EA580C]/15 focus:outline-none transition-colors" />
+                                <ValidationMessage For="() => _profileForm.Username" class="text-xs text-[#E11D48] mt-1" />
+                            }
+                            else
+                            {
+                                <div class="relative flex items-center">
+                                    <input id="pf-username"
+                                           type="text"
+                                           disabled
+                                           value="@_snapshot.Username"
+                                           class="w-full pl-3.5 pr-9 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-[#F1F5F9] dark:bg-slate-800/70 text-sm text-slate-500 dark:text-slate-400 cursor-not-allowed" />
+                                    <svg class="w-4 h-4 text-slate-400 absolute right-3 pointer-events-none" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+                                    </svg>
+                                </div>
+                            }
+                        </div>
+
+                        <!-- Email Address -->
+                        <div>
+                            <label for="pf-email" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Email Address</label>
+                            @if (_isEditing)
+                            {
+                                <InputText id="pf-email"
+                                           type="email"
+                                           @bind-Value="_profileForm.Email"
+                                           class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#EA580C] focus:ring-[3px] focus:ring-[#EA580C]/15 focus:outline-none transition-colors" />
+                                <ValidationMessage For="() => _profileForm.Email" class="text-xs text-[#E11D48] mt-1" />
+                            }
+                            else
+                            {
+                                <div class="relative flex items-center">
+                                    <input id="pf-email"
+                                           type="email"
+                                           disabled
+                                           value="@_snapshot.Email"
+                                           class="w-full pl-3.5 pr-9 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-[#F1F5F9] dark:bg-slate-800/70 text-sm text-slate-500 dark:text-slate-400 cursor-not-allowed" />
+                                    <svg class="w-4 h-4 text-slate-400 absolute right-3 pointer-events-none" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+                                    </svg>
+                                </div>
+                            }
+                        </div>
+
+                        <!-- Warehouse -->
+                        <div>
+                            <label for="pf-warehouse" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Warehouse</label>
+                            @if (_isEditing && CanManageAssignments)
+                            {
+                                <div class="relative flex items-center">
+                                    <svg class="w-4 h-4 text-slate-500 dark:text-slate-400 absolute left-3.5 pointer-events-none" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 21h19.5m-18-18v18m10.5-18v18m6-13.5V21M6.75 6.75h.75m-.75 3h.75m-.75 3h.75m3-6h.75m-.75 3h.75m-.75 3h.75M6.75 21v-3.375c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21" />
+                                    </svg>
+                                    <select id="pf-warehouse"
+                                            @bind="_profileForm.WarehouseIdStr"
+                                            class="w-full appearance-none pl-10 pr-9 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#EA580C] focus:ring-[3px] focus:ring-[#EA580C]/15 focus:outline-none transition-colors cursor-pointer">
+                                        <option value="0">All Warehouses</option>
+                                        @foreach (var wh in MasterData.Warehouses)
+                                        {
+                                            <option value="@wh.Id">@wh.Name</option>
+                                        }
+                                    </select>
+                                    <svg class="w-4 h-4 text-slate-400 absolute right-3 pointer-events-none" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+                                    </svg>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="relative flex items-center gap-2.5 pl-3.5 pr-9 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-[#F1F5F9] dark:bg-slate-800/70 text-sm text-slate-500 dark:text-slate-400 cursor-not-allowed"
+                                     title="@(_isEditing ? "Requires administrator permission to change" : null)">
+                                    <svg class="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 21h19.5m-18-18v18m10.5-18v18m6-13.5V21M6.75 6.75h.75m-.75 3h.75m-.75 3h.75m3-6h.75m-.75 3h.75m-.75 3h.75M6.75 21v-3.375c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21" />
+                                    </svg>
+                                    <span class="truncate">@(string.IsNullOrWhiteSpace(_snapshot.WarehouseName) ? "All Warehouses" : _snapshot.WarehouseName)</span>
+                                    <svg class="w-4 h-4 text-slate-400 absolute right-3 pointer-events-none" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+                                    </svg>
+                                </div>
+                            }
+                        </div>
+
+                        <!-- Assigned Role -->
+                        <div>
+                            <label for="pf-role" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Assigned Role</label>
+                            @if (_isEditing && CanManageAssignments)
+                            {
+                                <div class="relative flex items-center">
+                                    <svg class="w-4 h-4 text-slate-500 dark:text-slate-400 absolute left-3.5 pointer-events-none" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+                                    </svg>
+                                    <select id="pf-role"
+                                            @bind="_profileForm.RoleIdStr"
+                                            class="w-full appearance-none pl-10 pr-9 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#EA580C] focus:ring-[3px] focus:ring-[#EA580C]/15 focus:outline-none transition-colors cursor-pointer">
+                                        @foreach (var role in MasterData.Roles)
+                                        {
+                                            <option value="@role.Id">@role.Name</option>
+                                        }
+                                    </select>
+                                    <svg class="w-4 h-4 text-slate-400 absolute right-3 pointer-events-none" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+                                    </svg>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="relative flex items-center gap-2.5 pl-3.5 pr-9 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-[#F1F5F9] dark:bg-slate-800/70 text-sm text-slate-500 dark:text-slate-400 cursor-not-allowed"
+                                     title="@(_isEditing ? "Requires administrator permission to change" : null)">
+                                    <svg class="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+                                    </svg>
+                                    <span class="truncate">@(string.IsNullOrWhiteSpace(_snapshot.RoleName) ? "User" : _snapshot.RoleName)</span>
+                                    <svg class="w-4 h-4 text-slate-400 absolute right-3 pointer-events-none" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+                                    </svg>
+                                </div>
+                            }
+                        </div>
+
+                        <!-- Account Status -->
+                        <div>
+                            <label for="pf-status" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Account Status</label>
+                            @if (_isEditing && CanManageAssignments)
+                            {
+                                <div class="relative flex items-center">
+                                    <span class="w-2.5 h-2.5 rounded-full @(_profileForm.IsActive ? "bg-emerald-500" : "bg-slate-400") absolute left-3.5 pointer-events-none" aria-hidden="true"></span>
+                                    <select id="pf-status"
+                                            @bind="_profileForm.StatusStr"
+                                            class="w-full appearance-none pl-8 pr-9 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#EA580C] focus:ring-[3px] focus:ring-[#EA580C]/15 focus:outline-none transition-colors cursor-pointer">
+                                        <option value="active">Active</option>
+                                        <option value="inactive">Inactive</option>
+                                    </select>
+                                    <svg class="w-4 h-4 text-slate-400 absolute right-3 pointer-events-none" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+                                    </svg>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="relative flex items-center gap-2.5 pl-3.5 pr-9 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-[#F1F5F9] dark:bg-slate-800/70 text-sm text-slate-500 dark:text-slate-400 cursor-not-allowed"
+                                     title="@(_isEditing ? "Requires administrator permission to change" : null)">
+                                    <span class="w-2.5 h-2.5 rounded-full @(_snapshot.IsActive ? "bg-emerald-500" : "bg-slate-400") shrink-0" aria-hidden="true"></span>
+                                    <span>@(_snapshot.IsActive ? "Active" : "Inactive")</span>
+                                    <svg class="w-4 h-4 text-slate-400 absolute right-3 pointer-events-none" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+                                    </svg>
+                                </div>
+                            }
+                        </div>
+                    </div>
+
+                    @if (!string.IsNullOrWhiteSpace(_profileError))
+                    {
+                        <div class="mt-4 p-3 rounded-lg bg-[#FFE4E6] dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-xs font-medium text-[#BE123C] dark:text-rose-400">@_profileError</div>
+                    }
+                </div>
+
+                <!-- Footer Action Bar -->
+                <div class="mt-auto px-6 py-4 bg-[#F8FAFC] dark:bg-[#0f1320] border-t border-[#E2E8F0] dark:border-slate-800 flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3">
+                    <BackButton FallbackUrl="/" />
+
+                    <div class="flex flex-col sm:flex-row sm:items-center gap-2.5 [&>*]:w-full sm:[&>*]:w-auto">
+                        @if (_isEditing)
+                        {
+                            <button type="button"
+                                    disabled="@_savingProfile"
+                                    class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-white dark:bg-[#141824] border border-[#CBD5E1] dark:border-slate-700 text-xs font-semibold text-[#334155] dark:text-slate-200 hover:bg-[#F1F5F9] dark:hover:bg-slate-800 disabled:opacity-60 transition-colors cursor-pointer"
+                                    @onclick="CancelEdit">
+                                <svg class="w-3.5 h-3.5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                                <span>Cancel</span>
+                            </button>
+
+                            <button type="submit"
+                                    disabled="@_savingProfile"
+                                    class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] disabled:opacity-60 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer">
+                                @if (_savingProfile)
+                                {
+                                    <span class="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin"></span>
+                                }
+                                else
+                                {
+                                    <svg class="w-3.5 h-3.5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                }
+                                <span>@(_savingProfile ? "Saving..." : "Save Profile")</span>
+                            </button>
+                        }
+                        else
+                        {
+                            <button type="button"
+                                    class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                                    @onclick="EnterEditMode">
+                                <svg class="w-3.5 h-3.5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
+                                </svg>
+                                <span>Edit Profile</span>
+                            </button>
+
+                            <button type="button"
+                                    disabled
+                                    aria-disabled="true"
+                                    class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#E2E8F0] dark:bg-slate-800 border border-[#CBD5E1] dark:border-slate-700 text-xs font-semibold text-[#94A3B8] dark:text-slate-500 cursor-not-allowed">
+                                <svg class="w-3.5 h-3.5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+                                </svg>
+                                <span>Save Profile</span>
+                            </button>
+                        }
+                    </div>
+                </div>
+            </EditForm>
+        }
     </section>
 </div>
 
 @code {
+    private ProfileResponse _snapshot = new();
     private ProfileFormModel _profileForm = new();
-    private string _defaultWarehouseName = "All Warehouses";
+    private ElementReference _fullNameRef;
+    private string? _avatarUrl;
     private string? _profileError;
+    private bool _loading = true;
+    private bool _isEditing;
     private bool _savingProfile;
+    private bool _uploadingAvatar;
+    private bool _shouldFocusFullName;
+
+    private bool CanManageAssignments =>
+        AuthSession.HasPermission("user:edit") || AuthSession.HasPermission("user:assign-role");
 
     protected override async Task OnInitializedAsync()
     {
-        _profileForm = new ProfileFormModel
+        _loading = true;
+        try
         {
-            FullName = AuthSession.User?.FullName ?? string.Empty,
-            Email = AuthSession.User?.Email ?? string.Empty
-        };
+            await MasterData.EnsureLoadedAsync();
+            var profileRes = await Api.GetProfileAsync();
+            if (profileRes.IsSuccess && profileRes.Data is not null)
+            {
+                _snapshot = profileRes.Data;
+            }
+            else
+            {
+                _snapshot = new ProfileResponse
+                {
+                    Id = AuthSession.User?.Id ?? 0,
+                    Username = AuthSession.User?.Username ?? string.Empty,
+                    FullName = AuthSession.User?.FullName ?? string.Empty,
+                    Email = AuthSession.User?.Email ?? string.Empty,
+                    RoleName = AuthSession.User?.Roles.FirstOrDefault(),
+                    WarehouseName = MasterData.Warehouses.FirstOrDefault()?.Name,
+                    IsActive = true
+                };
+            }
 
-        await MasterData.EnsureLoadedAsync();
-        _defaultWarehouseName = MasterData.Warehouses.FirstOrDefault()?.Name ?? "All Warehouses";
+            _avatarUrl = UserAvatars.GetAvatarUrl(_snapshot.Id);
+            _profileForm = CreateFormFromSnapshot();
+        }
+        finally
+        {
+            _loading = false;
+        }
     }
+
+    private async Task OnAvatarSelectedAsync(InputFileChangeEventArgs e)
+    {
+        if (_snapshot.Id <= 0)
+            return;
+
+        _uploadingAvatar = true;
+        try
+        {
+            var url = await UserAvatars.SaveAvatarAsync(_snapshot.Id, e.File);
+            if (url is not null)
+            {
+                _avatarUrl = url;
+                Toast.Show("Profile photo updated.");
+            }
+            else
+            {
+                Toast.Show("Please select a JPG, PNG, or WebP image under 2 MB.", "error");
+            }
+        }
+        catch
+        {
+            Toast.Show("Could not upload profile photo.", "error");
+        }
+        finally
+        {
+            _uploadingAvatar = false;
+        }
+    }
+
+    private static string GetInitials(string? fullName, string? username)
+    {
+        var source = string.IsNullOrWhiteSpace(fullName) ? username : fullName;
+        if (string.IsNullOrWhiteSpace(source))
+            return "U";
+
+        var parts = source.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (parts.Length >= 2)
+            return $"{char.ToUpperInvariant(parts[0][0])}{char.ToUpperInvariant(parts[1][0])}";
+
+        return parts[0].Length >= 2
+            ? parts[0][..2].ToUpperInvariant()
+            : parts[0][..1].ToUpperInvariant();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_shouldFocusFullName)
+        {
+            _shouldFocusFullName = false;
+            try
+            {
+                await _fullNameRef.FocusAsync();
+            }
+            catch
+            {
+                // Ignore transient focus errors if element unmounted
+            }
+        }
+    }
+
+    private void OnProfileUsernameInput(ChangeEventArgs e)
+    {
+        var raw = e.Value?.ToString() ?? string.Empty;
+        _profileForm.Username = System.Text.RegularExpressions.Regex.Replace(raw, "[^a-zA-Z0-9]", string.Empty);
+    }
+
+    private void EnterEditMode()
+    {
+        _profileError = null;
+        _profileForm = CreateFormFromSnapshot();
+        _isEditing = true;
+        _shouldFocusFullName = true;
+    }
+
+    private void CancelEdit()
+    {
+        _profileError = null;
+        _profileForm = CreateFormFromSnapshot();
+        _isEditing = false;
+    }
+
+    private ProfileFormModel CreateFormFromSnapshot() => new()
+    {
+        FullName = _snapshot.FullName,
+        Username = _snapshot.Username,
+        Email = _snapshot.Email,
+        WarehouseIdStr = (_snapshot.WarehouseId ?? 0).ToString(),
+        RoleIdStr = (_snapshot.RoleId ?? 0).ToString(),
+        StatusStr = _snapshot.IsActive ? "active" : "inactive"
+    };
 
     private async Task SaveProfileAsync()
     {
@@ -142,18 +589,38 @@
         _savingProfile = true;
         try
         {
-            var res = await Api.UpdateProfileAsync(new UpdateProfileRequest
+            var request = new UpdateProfileRequest
             {
                 FullName = _profileForm.FullName.Trim(),
+                Username = _profileForm.Username.Trim(),
                 Email = _profileForm.Email.Trim()
-            });
-            if (res.IsSuccess)
+            };
+
+            if (CanManageAssignments)
             {
-                if (AuthSession.User is not null)
+                request.WarehouseId = int.TryParse(_profileForm.WarehouseIdStr, out var wid) ? wid : 0;
+                request.RoleId = int.TryParse(_profileForm.RoleIdStr, out var rid) && rid > 0 ? rid : null;
+                request.IsActive = _profileForm.IsActive;
+            }
+
+            var res = await Api.UpdateProfileAsync(request);
+            if (res.IsSuccess && res.Data is not null)
+            {
+                _snapshot = res.Data;
+                _profileForm = CreateFormFromSnapshot();
+                _isEditing = false;
+
+                await AuthSession.UpdateUserAsync(new UserSummaryResponse
                 {
-                    AuthSession.User.FullName = _profileForm.FullName.Trim();
-                    AuthSession.User.Email = _profileForm.Email.Trim();
-                }
+                    Id = res.Data.Id,
+                    Username = res.Data.Username,
+                    FullName = res.Data.FullName,
+                    Email = res.Data.Email,
+                    Roles = string.IsNullOrWhiteSpace(res.Data.RoleName)
+                        ? AuthSession.User?.Roles ?? []
+                        : [res.Data.RoleName]
+                });
+
                 Toast.Show("Profile updated successfully.");
             }
             else
@@ -172,7 +639,16 @@
         [Required(ErrorMessage = "Full Name is required.")]
         public string FullName { get; set; } = string.Empty;
 
+        [Required(ErrorMessage = "Username is required.")]
+        [RegularExpression("^[a-zA-Z0-9]{3,50}$", ErrorMessage = "Username must be 3-50 letters or numbers with no spaces.")]
+        public string Username { get; set; } = string.Empty;
+
         [EmailAddress(ErrorMessage = "Please enter a valid email address.")]
         public string Email { get; set; } = string.Empty;
+
+        public string WarehouseIdStr { get; set; } = "0";
+        public string RoleIdStr { get; set; } = "0";
+        public string StatusStr { get; set; } = "active";
+        public bool IsActive => StatusStr == "active";
     }
 }

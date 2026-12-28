@@ -19,6 +19,8 @@ builder.Services.AddScoped<MasterDataCacheService>();
 builder.Services.AddScoped<SidebarStateService>();
 builder.Services.AddScoped<NavigationHistoryService>();
 builder.Services.AddScoped<ToastService>();
+builder.Services.AddSingleton<ProductImageService>();
+builder.Services.AddSingleton<UserAvatarService>();
 
 var app = builder.Build();
 
@@ -33,6 +35,7 @@ app.UseHttpsRedirection();
 
 app.UseAntiforgery();
 
+app.UseStaticFiles();
 app.MapStaticAssets();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();

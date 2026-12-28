@@ -11,14 +11,14 @@
 
 <!-- Full-bleed shipping port background -->
 <div class="fixed inset-0 z-0 bg-cover bg-center bg-no-repeat"
-     style="background-image: linear-gradient(135deg, rgba(15, 23, 42, 0.25), rgba(15, 23, 42, 0.35)), url('images/port-bg.jpg');">
+     style="background-image: linear-gradient(135deg, rgba(15, 23, 42, 0.30), rgba(124, 45, 18, 0.28)), url('images/port-bg.jpg');">
 </div>
 
 <!-- Centered Auth Card -->
 <main class="relative z-10 min-h-screen flex items-center justify-center px-4 py-8">
     <div class="w-full max-w-[400px] bg-white rounded-2xl border border-white/80 shadow-2xl p-7 sm:p-8">
         <div class="flex items-center gap-2.5 mb-6">
-            <div class="w-9 h-9 rounded-lg bg-[#3F3FA3] text-white flex items-center justify-center shrink-0 shadow-xs">
+            <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-[#F97316] to-[#EA580C] text-white flex items-center justify-center shrink-0 shadow-xs">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M21 7.5l-9-5.25L3 7.5m18 0l-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" />
                 </svg>
@@ -47,13 +47,19 @@
                     <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
                     </svg>
-                    <InputText id="login-username"
-                               name="username"
-                               autocomplete="username"
-                               spellcheck="false"
-                               @bind-Value="_model.Username"
-                               class="w-full pl-9 pr-3 py-2.5 rounded-lg bg-white border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#4F46E5] focus:ring-[3px] focus:ring-[#4F46E5]/12"
-                               disabled="@_isBusy" />
+                    <input id="login-username"
+                           type="text"
+                           name="username"
+                           autocomplete="username"
+                           spellcheck="false"
+                           value="@_model.Username"
+                           onkeydown="if (event.key === ' ') event.preventDefault();"
+                           onpaste="const el = this; setTimeout(() => { const cleaned = el.value.replace(/\s+/g, ''); if (el.value !== cleaned) { el.value = cleaned; el.dispatchEvent(new Event('input', { bubbles: true })); } }, 0);"
+                           onblur="this.value = this.value.replace(/\s+/g, '');"
+                           @onchange="OnUsernameChanged"
+                           @oninput="OnUsernameInput"
+                           class="w-full pl-9 pr-3 py-2.5 rounded-lg bg-white border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#EA580C] focus:ring-[3px] focus:ring-[#EA580C]/15"
+                           disabled="@_isBusy" />
                 </div>
             </div>
 
@@ -68,7 +74,7 @@
                                autocomplete="current-password"
                                @bind-Value="_model.Password"
                                type="@(_showPassword ? "text" : "password")"
-                               class="w-full pl-9 pr-9 py-2.5 rounded-lg bg-white border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#4F46E5] focus:ring-[3px] focus:ring-[#4F46E5]/12"
+                               class="w-full pl-9 pr-9 py-2.5 rounded-lg bg-white border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#EA580C] focus:ring-[3px] focus:ring-[#EA580C]/15"
                                disabled="@_isBusy" />
                     <button type="button"
                             aria-label="Toggle password visibility"
@@ -93,14 +99,14 @@
 
             <div class="pt-0.5">
                 <label class="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none">
-                    <input type="checkbox" @bind="_rememberDevice" class="w-3.5 h-3.5 rounded border-slate-300 text-[#4F46E5] focus:ring-[#4F46E5]" />
+                    <input type="checkbox" @bind="_rememberDevice" class="w-3.5 h-3.5 rounded border-slate-300 text-[#EA580C] focus:ring-[#EA580C]" />
                     <span>Remember this device</span>
                 </label>
             </div>
 
             <button type="submit"
                     disabled="@_isBusy"
-                    class="w-full py-2.5 px-4 rounded-lg bg-[#3F3FA3] hover:bg-[#4338CA] text-white text-sm font-semibold shadow-sm flex items-center justify-center transition-colors cursor-pointer disabled:opacity-60">
+                    class="w-full py-2.5 px-4 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-semibold shadow-sm flex items-center justify-center transition-colors cursor-pointer disabled:opacity-60">
                 <span>@(_isBusy ? "Signing in..." : "Sign in")</span>
             </button>
         </EditForm>
@@ -126,13 +132,31 @@
         }
     }
 
+    private void OnUsernameInput(ChangeEventArgs e)
+    {
+        var raw = e.Value?.ToString() ?? string.Empty;
+        _model.Username = System.Text.RegularExpressions.Regex.Replace(raw, @"\s+", string.Empty);
+    }
+
+    private void OnUsernameChanged(ChangeEventArgs e)
+    {
+        var raw = e.Value?.ToString() ?? string.Empty;
+        _model.Username = System.Text.RegularExpressions.Regex.Replace(raw, @"\s+", string.Empty);
+    }
+
     private async Task HandleLoginAsync()
     {
         _errorMessage = null;
 
         if (string.IsNullOrWhiteSpace(_model.Username) || string.IsNullOrWhiteSpace(_model.Password))
         {
-            _errorMessage = "Email address / username and password are required.";
+            _errorMessage = "Username and password are required.";
+            return;
+        }
+
+        if (_model.Username.Any(char.IsWhiteSpace))
+        {
+            _errorMessage = "Username cannot contain spaces.";
             return;
         }
 
