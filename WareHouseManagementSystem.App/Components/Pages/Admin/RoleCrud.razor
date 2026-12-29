@@ -12,194 +12,210 @@
 
 <PageTitle>@PageHeading · KargoCore</PageTitle>
 
-<EntityCardShell PageTitle="@PageHeading"
-                 Subtitle="@PageSubtitle"
-                 IsLoading="@_loading"
-                 NotFound="@(_role is null)"
-                 NotFoundMessage="Role not found."
-                 BackUrl="/admin/roles"
-                 AvatarText="RL"
-                 EntityTitle="@(_role is not null ? RolePermissionHelper.HumanizeRoleName(_role.Name) : "")"
-                 EntitySubtitle="@(_role?.Description ?? "System Role")">
-    <BodyContent>
-        @if (Mode == "detail" && _role is not null)
-        {
-            <div class="space-y-5">
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <DetailInfoTile Label="Role Name" Value="@RolePermissionHelper.HumanizeRoleName(_role.Name)" Icon="shield" />
-                    <DetailInfoTile Label="Description" Value="@_role.Description" EmptyText="No description" Icon="tag" />
-                    <DetailInfoTile Label="Permissions" Value="@($"{_role.ModuleCount} / {Math.Max(1, _role.TotalModuleCount)} Modules ({_selectedPermissionIds.Count} permissions)")" Icon="layers" />
-                    <DetailInfoTile Label="Assigned Users" Value="@($"{_role.AssignedUserCount} {(_role.AssignedUserCount == 1 ? "User" : "Users")}")" Icon="user" />
-                    <DetailInfoTile Label="Created" Value="@_role.CreatedAt.ToString("yyyy-MM-dd")" Icon="calendar" />
-                </div>
-
-                <div class="rounded-[10px] border border-slate-200/80 dark:border-slate-800 overflow-hidden">
-                    <div class="px-4 py-2.5 bg-[#F8FAFC] dark:bg-[#0f1320] border-b border-slate-200/80 dark:border-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300">
-                        Assigned Module Permissions (Read-Only)
-                    </div>
-                    <div class="overflow-x-auto">
-                        <table class="sh-table">
-                            <thead>
-                                <tr>
-                                    <th>Module</th>
-                                    <th class="text-center w-24">Create</th>
-                                    <th class="text-center w-24">Read</th>
-                                    <th class="text-center w-24">Update</th>
-                                    <th class="text-center w-24">Delete</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (var row in _moduleRows)
-                                {
-                                    var isLocked = RolePermissionHelper.IsAdminRole(_role) && row.ModuleName == "RBAC";
-                                    <tr>
-                                        <td class="font-semibold text-slate-900 dark:text-slate-100">@row.ModuleName</td>
-                                        @foreach (var action in new[] { RoleCrudAction.Create, RoleCrudAction.Read, RoleCrudAction.Update, RoleCrudAction.Delete })
-                                        {
-                                            var perms = row.GetPermissions(action);
-                                            var isChecked = isLocked || (perms.Count > 0 && perms.All(p => _selectedPermissionIds.Contains(p.Id)));
-                                            <td class="text-center">
-                                                @if (perms.Count == 0 && !isLocked)
-                                                {
-                                                    <span class="text-slate-300 dark:text-slate-700">—</span>
-                                                }
-                                                else
-                                                {
-                                                    <input type="checkbox"
-                                                           checked="@isChecked"
-                                                           disabled
-                                                           aria-label="@($"{row.ModuleName} {action}")"
-                                                           class="w-4 h-4 rounded border-slate-300 dark:border-slate-700 text-[#EA580C] opacity-70 cursor-not-allowed" />
-                                                }
-                                            </td>
-                                        }
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        }
-        else if (Mode == "edit" && _role is not null)
-        {
-            <EditForm id="role-edit-form" Model="_form" OnValidSubmit="SaveAsync" class="space-y-5">
-                <DataAnnotationsValidator />
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-[1.15rem]">
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Role Name <span class="text-[#E11D48]">*</span></label>
-                        <InputText @bind-Value="_form.Name"
-                                   class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#EA580C] focus:ring-[3px] focus:ring-[#EA580C]/15 focus:outline-none" />
-                        <ValidationMessage For="() => _form.Name" class="text-xs text-[#E11D48] mt-1" />
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Description</label>
-                        <InputText @bind-Value="_form.Description"
-                                   class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#EA580C] focus:ring-[3px] focus:ring-[#EA580C]/15 focus:outline-none" />
-                    </div>
-                </div>
-
-                <div class="rounded-[10px] border border-slate-200/80 dark:border-slate-800 overflow-hidden">
-                    <div class="px-4 py-2.5 bg-[#F8FAFC] dark:bg-[#0f1320] border-b border-slate-200/80 dark:border-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300">
-                        Module Permissions (@_selectedPermissionIds.Count selected)
-                    </div>
-                    <div class="overflow-x-auto">
-                        <table class="sh-table">
-                            <thead>
-                                <tr>
-                                    <th>Module</th>
-                                    <th class="text-center w-24">Create</th>
-                                    <th class="text-center w-24">Read</th>
-                                    <th class="text-center w-24">Update</th>
-                                    <th class="text-center w-24">Delete</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (var row in _moduleRows)
-                                {
-                                    var isLocked = RolePermissionHelper.IsAdminRole(_role) && row.ModuleName == "RBAC";
-                                    <tr>
-                                        <td>
-                                            <div class="flex items-center gap-2">
-                                                <span class="font-semibold text-slate-900 dark:text-slate-100">@row.ModuleName</span>
-                                                @if (isLocked)
-                                                {
-                                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-[10px] font-medium text-slate-500 dark:text-slate-400">
-                                                        Locked
-                                                    </span>
-                                                }
-                                            </div>
-                                        </td>
-                                        @foreach (var action in new[] { RoleCrudAction.Create, RoleCrudAction.Read, RoleCrudAction.Update, RoleCrudAction.Delete })
-                                        {
-                                            var perms = row.GetPermissions(action);
-                                            var isChecked = isLocked || (perms.Count > 0 && perms.All(p => _selectedPermissionIds.Contains(p.Id)));
-                                            <td class="text-center">
-                                                @if (perms.Count == 0 && !isLocked)
-                                                {
-                                                    <span class="text-slate-300 dark:text-slate-700">—</span>
-                                                }
-                                                else
-                                                {
-                                                    <input type="checkbox"
-                                                           checked="@isChecked"
-                                                           disabled="@isLocked"
-                                                           aria-label="@($"{row.ModuleName} {action}")"
-                                                           class="w-4 h-4 rounded border-slate-300 dark:border-slate-700 text-[#EA580C] focus:ring-[#EA580C] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                                                           @onchange="e => ToggleCell(perms, (bool)(e.Value ?? false))" />
-                                                }
-                                            </td>
-                                        }
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-                @if (!string.IsNullOrWhiteSpace(_error))
-                {
-                    <div class="p-3 rounded-lg bg-[#FFE4E6] dark:bg-rose-500/10 text-xs font-medium text-[#BE123C] dark:text-rose-400">@_error</div>
-                }
-            </EditForm>
-        }
-    </BodyContent>
-
-    <FooterLeft>
-        <BackButton FallbackUrl="/admin/roles" />
-    </FooterLeft>
-
-    <FooterRight>
-        @if (Mode == "detail" && _role is not null)
-        {
-            @if (AuthSession.HasPermission("role:assign-permission"))
+@if (Mode == "detail")
+{
+    <SimpleDetailShell PageTitle="@PageHeading"
+                       Subtitle="@PageSubtitle"
+                       SectionTitle="Role Information"
+                       IsLoading="@_loading"
+                       NotFound="@(_role is null)"
+                       NotFoundMessage="Role not found."
+                       BackUrl="/admin/roles"
+                       EditUrl="@($"/admin/roles/{Id}/edit")"
+                       CanEdit="@(_role is not null && AuthSession.HasPermission("role:assign-permission"))"
+                       CanDelete="@(_role is not null && AuthSession.HasPermission("role:assign-permission") && !RolePermissionHelper.IsAdminRole(_role))"
+                       OnDeleteClick="OpenDeleteModal">
+        <BodyContent>
+            @if (_role is not null)
             {
-                <button type="button" @onclick='() => Nav.NavigateTo($"/admin/roles/{Id}/edit")'
-                        class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer">
-                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
-                    </svg>
-                    <span>Edit</span>
-                </button>
-                @if (!RolePermissionHelper.IsAdminRole(_role))
+                <div class="space-y-6">
+                    <dl class="grid grid-cols-1 md:grid-cols-2 gap-x-10 text-xs">
+                        <div class="grid grid-cols-12 gap-3 py-3 border-b border-slate-100 dark:border-slate-800/80">
+                            <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">Role Name</dt>
+                            <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-semibold">@RolePermissionHelper.HumanizeRoleName(_role.Name)</dd>
+                        </div>
+                        <div class="grid grid-cols-12 gap-3 py-3 border-b border-slate-100 dark:border-slate-800/80">
+                            <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">Description</dt>
+                            <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-medium">@(string.IsNullOrWhiteSpace(_role.Description) ? "No description" : _role.Description)</dd>
+                        </div>
+                        <div class="grid grid-cols-12 gap-3 py-3 border-b border-slate-100 dark:border-slate-800/80">
+                            <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">Permissions</dt>
+                            <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-medium tabular-nums">@($"{_role.ModuleCount} / {Math.Max(1, _role.TotalModuleCount)} Modules ({_selectedPermissionIds.Count} permissions)")</dd>
+                        </div>
+                        <div class="grid grid-cols-12 gap-3 py-3 border-b border-slate-100 dark:border-slate-800/80">
+                            <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">Assigned Users</dt>
+                            <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-medium tabular-nums">@($"{_role.AssignedUserCount} {(_role.AssignedUserCount == 1 ? "User" : "Users")}")</dd>
+                        </div>
+                        <div class="grid grid-cols-12 gap-3 py-3">
+                            <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">Created Date</dt>
+                            <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-mono tabular-nums">@_role.CreatedAt.ToString("yyyy-MM-dd")</dd>
+                        </div>
+                    </dl>
+
+                    <div class="rounded-[10px] border border-slate-200/80 dark:border-slate-800 overflow-hidden">
+                        <div class="px-4 py-2.5 bg-[#F8FAFC] dark:bg-[#0f1320] border-b border-slate-200/80 dark:border-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                            Assigned Module Permissions (Read-Only)
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="sh-table">
+                                <thead>
+                                    <tr>
+                                        <th>Module</th>
+                                        <th class="text-center w-24">Create</th>
+                                        <th class="text-center w-24">Read</th>
+                                        <th class="text-center w-24">Update</th>
+                                        <th class="text-center w-24">Delete</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var row in _moduleRows)
+                                    {
+                                        var isLocked = RolePermissionHelper.IsAdminRole(_role) && row.ModuleName == "RBAC";
+                                        <tr>
+                                            <td class="font-semibold text-slate-900 dark:text-slate-100">@row.ModuleName</td>
+                                            @foreach (var action in new[] { RoleCrudAction.Create, RoleCrudAction.Read, RoleCrudAction.Update, RoleCrudAction.Delete })
+                                            {
+                                                var perms = row.GetPermissions(action);
+                                                var isChecked = isLocked || (perms.Count > 0 && perms.All(p => _selectedPermissionIds.Contains(p.Id)));
+                                                <td class="text-center">
+                                                    @if (perms.Count == 0 && !isLocked)
+                                                    {
+                                                        <span class="text-slate-300 dark:text-slate-700">—</span>
+                                                    }
+                                                    else
+                                                    {
+                                                        <input type="checkbox"
+                                                               checked="@isChecked"
+                                                               disabled
+                                                               aria-label="@($"{row.ModuleName} {action}")"
+                                                               class="w-4 h-4 rounded border-slate-300 dark:border-slate-700 text-[#EA580C] opacity-70 cursor-not-allowed" />
+                                                    }
+                                                </td>
+                                            }
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            }
+        </BodyContent>
+    </SimpleDetailShell>
+}
+else
+{
+    <EntityCardShell PageTitle="@PageHeading"
+                     Subtitle="@PageSubtitle"
+                     IsLoading="@_loading"
+                     NotFound="@(_role is null)"
+                     NotFoundMessage="Role not found."
+                     BackUrl="/admin/roles"
+                     AvatarText="RL"
+                     EntityTitle="@(_role is not null ? RolePermissionHelper.HumanizeRoleName(_role.Name) : "")"
+                     EntitySubtitle="@(_role?.Description ?? "System Role")">
+        <BodyContent>
+            @if (_role is not null)
+            {
+                <EditForm id="role-edit-form" Model="_form" OnValidSubmit="SaveAsync" class="space-y-5">
+                    <DataAnnotationsValidator />
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-[1.15rem]">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Role Name <span class="text-[#E11D48]">*</span></label>
+                            <InputText @bind-Value="_form.Name"
+                                       class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#EA580C] focus:ring-[3px] focus:ring-[#EA580C]/15 focus:outline-none" />
+                            <ValidationMessage For="() => _form.Name" class="text-xs text-[#E11D48] mt-1" />
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Description</label>
+                            <InputText @bind-Value="_form.Description"
+                                       class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#EA580C] focus:ring-[3px] focus:ring-[#EA580C]/15 focus:outline-none" />
+                        </div>
+                    </div>
+
+                    <div class="rounded-[10px] border border-slate-200/80 dark:border-slate-800 overflow-hidden">
+                        <div class="px-4 py-2.5 bg-[#F8FAFC] dark:bg-[#0f1320] border-b border-slate-200/80 dark:border-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                            Module Permissions (@_selectedPermissionIds.Count selected)
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="sh-table">
+                                <thead>
+                                    <tr>
+                                        <th>Module</th>
+                                        <th class="text-center w-24">Create</th>
+                                        <th class="text-center w-24">Read</th>
+                                        <th class="text-center w-24">Update</th>
+                                        <th class="text-center w-24">Delete</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var row in _moduleRows)
+                                    {
+                                        var isLocked = RolePermissionHelper.IsAdminRole(_role) && row.ModuleName == "RBAC";
+                                        <tr>
+                                            <td>
+                                                <div class="flex items-center gap-2">
+                                                    <span class="font-semibold text-slate-900 dark:text-slate-100">@row.ModuleName</span>
+                                                    @if (isLocked)
+                                                    {
+                                                        <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                                                            Locked
+                                                        </span>
+                                                    }
+                                                </div>
+                                            </td>
+                                            @foreach (var action in new[] { RoleCrudAction.Create, RoleCrudAction.Read, RoleCrudAction.Update, RoleCrudAction.Delete })
+                                            {
+                                                var perms = row.GetPermissions(action);
+                                                var isChecked = isLocked || (perms.Count > 0 && perms.All(p => _selectedPermissionIds.Contains(p.Id)));
+                                                <td class="text-center">
+                                                    @if (perms.Count == 0 && !isLocked)
+                                                    {
+                                                        <span class="text-slate-300 dark:text-slate-700">—</span>
+                                                    }
+                                                    else
+                                                    {
+                                                        <input type="checkbox"
+                                                               checked="@isChecked"
+                                                               disabled="@isLocked"
+                                                               aria-label="@($"{row.ModuleName} {action}")"
+                                                               class="w-4 h-4 rounded border-slate-300 dark:border-slate-700 text-[#EA580C] focus:ring-[#EA580C] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                                                               @onchange="e => ToggleCell(perms, (bool)(e.Value ?? false))" />
+                                                    }
+                                                </td>
+                                            }
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    @if (!string.IsNullOrWhiteSpace(_error))
+                    {
+                        <div class="p-3 rounded-lg bg-[#FFE4E6] dark:bg-rose-500/10 text-xs font-medium text-[#BE123C] dark:text-rose-400">@_error</div>
+                    }
+                </EditForm>
+            }
+        </BodyContent>
+        <FooterLeft>
+            <BackButton FallbackUrl="/admin/roles" />
+        </FooterLeft>
+        <FooterRight>
+            @if (_role is not null)
+            {
+                @if (AuthSession.HasPermission("role:assign-permission") && !RolePermissionHelper.IsAdminRole(_role))
                 {
                     <button type="button" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer" @onclick="OpenDeleteModal"><span>Delete</span></button>
                 }
+                <button type="submit" form="role-edit-form" disabled="@_busy"
+                        class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] disabled:opacity-60 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer">
+                    <span>@(_busy ? "Saving..." : "Save Changes")</span>
+                </button>
             }
-        }
-        else if (Mode == "edit" && _role is not null)
-        {
-            @if (AuthSession.HasPermission("role:assign-permission") && !RolePermissionHelper.IsAdminRole(_role))
-            {
-                <button type="button" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer" @onclick="OpenDeleteModal"><span>Delete</span></button>
-            }
-            <button type="submit" form="role-edit-form" disabled="@_busy"
-                    class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] disabled:opacity-60 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer">
-                <span>@(_busy ? "Saving..." : "Save Changes")</span>
-            </button>
-        }
-    </FooterRight>
-</EntityCardShell>
+        </FooterRight>
+    </EntityCardShell>
+}
 
 <ConfirmDeleteModal IsOpen="@_deleteModalOpen"
                     Title="Delete Role"

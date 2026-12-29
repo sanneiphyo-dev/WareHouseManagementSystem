@@ -3,7 +3,6 @@
 @implements IDisposable
 @using System.ComponentModel.DataAnnotations
 @using WarehouseManagementSystem.Api.Features.Inbound
-@using WarehouseManagementSystem.Api.Features.Inventory
 @using WareHouseManagementSystem.App.Services
 @inject WmsApiClient WmsApi
 @inject MasterDataCacheService MasterData
@@ -15,250 +14,70 @@
 
 @if (Mode == "detail")
 {
-    <div class="space-y-5 max-w-[1040px]">
-        <div>
-            <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50">@PageHeading</h1>
-            <p class="text-[13px] text-slate-500 dark:text-slate-400 mt-1">@PageSubtitle</p>
-        </div>
+    var sup = _item is not null ? MasterData.Suppliers.FirstOrDefault(s => s.Id == _item.SupplierId) : null;
+    var supDisplay = sup is not null ? $"{sup.Name} ({sup.Code})" : "Assigned Supplier";
+    var whName = _item is not null ? (MasterData.Warehouses.FirstOrDefault(w => w.Id == _item.WarehouseId)?.Name ?? "Assigned Warehouse") : string.Empty;
+    var poStatusLabel = _item is not null ? ((EnumPurchaseOrderStatus)_item.Status).ToString() : string.Empty;
+    var poDotColor = _item is not null ? GetPoDotColor(_item.Status) : "bg-slate-400";
+    var totalOrdered = _item is not null ? _item.Items.Sum(i => i.OrderedQty) : 0m;
+    var createdDate = _item is not null ? _item.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd") : "—";
+    var expectedDate = _item?.ExpectedDate?.ToString("yyyy-MM-dd") ?? "Not scheduled";
 
-        @if (_loading)
-        {
-            <div class="space-y-5 animate-pulse">
-                <div class="bg-white dark:bg-[#141824] rounded-[14px] border border-[#E2E8F0] dark:border-slate-800 h-28"></div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                    @for (var i = 0; i < 4; i++)
-                    {
-                        <div class="bg-white dark:bg-[#141824] rounded-[12px] border border-[#E2E8F0] dark:border-slate-800 h-20"></div>
-                    }
-                </div>
-                <div class="bg-white dark:bg-[#141824] rounded-[14px] border border-[#E2E8F0] dark:border-slate-800 h-64"></div>
-            </div>
-        }
-        else if (_item is null)
-        {
-            <div class="bg-white dark:bg-[#141824] rounded-[14px] border border-[#E2E8F0] dark:border-slate-800 p-10 text-center space-y-3">
-                <p class="text-sm font-medium text-slate-600 dark:text-slate-300">Purchase order not found.</p>
-                <BackButton FallbackUrl="/inbound/purchase-orders" />
-            </div>
-        }
-        else
-        {
-            var sup = MasterData.Suppliers.FirstOrDefault(s => s.Id == _item.SupplierId);
-            var supName = sup?.Name ?? "Assigned Supplier";
-            var supDisplay = sup is not null ? $"{sup.Name} ({sup.Code})" : supName;
-            var whName = MasterData.Warehouses.FirstOrDefault(w => w.Id == _item.WarehouseId)?.Name ?? "Assigned Warehouse";
-            var poStatusLabel = ((EnumPurchaseOrderStatus)_item.Status).ToString();
-            var poTone = GetPoTone(_item.Status);
-            var totalOrdered = _item.Items.Sum(i => i.OrderedQty);
-            var totalReceived = _item.Items.Sum(i => i.ReceivedQty);
-            var createdDate = _item.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd");
-            var expectedDate = _item.ExpectedDate?.ToString("yyyy-MM-dd") ?? "Not scheduled";
-
-            <!-- Hero Card -->
-            <DetailHeroBanner AvatarText="PO"
-                              Title="@_item.PoNumber"
-                              StatusLabel="@poStatusLabel"
-                              StatusTone="@poTone">
-                <SubtitleContent>
-                    <div class="space-y-1">
-                        <div>@($"{supName} • {_item.Items.Count} {(_item.Items.Count == 1 ? "line" : "lines")}")</div>
-                        <div class="inline-flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
-                            <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />
-                            </svg>
-                            <span>@($"Created on {createdDate} by {_creatorDisplay}")</span>
-                        </div>
-                    </div>
-                </SubtitleContent>
-                <RightContent>
-                    <div class="px-3.5 py-2 rounded-xl bg-[#F8FAFC] dark:bg-[#0f1320] border border-[#E2E8F0] dark:border-slate-700 text-xs">
-                        <div class="font-bold text-slate-900 dark:text-slate-50 tabular-nums">@($"{totalReceived:#,##0.##} / {totalOrdered:#,##0.##}")</div>
-                        <div class="text-[11px] text-slate-500 dark:text-slate-400">Units Received</div>
-                    </div>
-                    <span class="px-3 py-1.5 rounded-lg bg-[#F8FAFC] dark:bg-[#0f1320] border border-[#E2E8F0] dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200">
-                        @($"{poStatusLabel} Order")
-                    </span>
-                </RightContent>
-            </DetailHeroBanner>
-
-            <!-- 4 KPI Cards -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div class="bg-white dark:bg-[#141824] rounded-[12px] border border-[#E2E8F0] dark:border-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.03)] px-4 py-3.5 flex items-center gap-3">
-                    <div class="w-9 h-9 rounded-lg bg-[#F8FAFC] dark:bg-[#0f1320] border border-[#E2E8F0] dark:border-slate-700 text-slate-500 dark:text-slate-400 flex items-center justify-center shrink-0">
-                        <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 18.75a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h6m-9 0H3.375a1.125 1.125 0 01-1.125-1.125V14.25m17.25 4.5a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h1.125c.621 0 1.129-.504 1.09-1.124a17.902 17.902 0 00-3.213-9.193 2.056 2.056 0 00-1.58-.86H14.25M16.5 18.75h-2.25m0-11.177v-.958c0-.568-.422-1.048-.987-1.106a48.554 48.554 0 00-10.026 0 1.106 1.106 0 00-.987 1.106v7.635m12-6.677v6.677m0 4.5v-4.5m0 0h-12" />
-                        </svg>
-                    </div>
-                    <div class="min-w-0">
-                        <div class="text-xs text-slate-500 dark:text-slate-400">Supplier</div>
-                        <button type="button"
-                                class="text-sm font-bold text-slate-900 dark:text-slate-50 hover:text-[#EA580C] truncate text-left cursor-pointer max-w-full"
-                                @onclick='() => Nav.NavigateTo($"/suppliers/{_item.SupplierId}")'>
-                            @supName
-                        </button>
-                    </div>
-                </div>
-
-                <div class="bg-white dark:bg-[#141824] rounded-[12px] border border-[#E2E8F0] dark:border-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.03)] px-4 py-3.5 flex items-center gap-3">
-                    <div class="w-9 h-9 rounded-lg bg-[#F8FAFC] dark:bg-[#0f1320] border border-[#E2E8F0] dark:border-slate-700 text-slate-500 dark:text-slate-400 flex items-center justify-center shrink-0">
-                        <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 21h19.5m-18-18v18m10.5-18v18m6-13.5V21M6.75 6.75h.75m-.75 3h.75m-.75 3h.75m3-6h.75m-.75 3h.75m-.75 3h.75M6.75 21v-3.375c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21" />
-                        </svg>
-                    </div>
-                    <div class="min-w-0">
-                        <div class="text-xs text-slate-500 dark:text-slate-400">Destination Warehouse</div>
-                        <button type="button"
-                                class="text-sm font-bold text-slate-900 dark:text-slate-50 hover:text-[#EA580C] truncate text-left cursor-pointer max-w-full"
-                                @onclick='() => Nav.NavigateTo($"/warehouses/{_item.WarehouseId}")'>
-                            @whName
-                        </button>
-                    </div>
-                </div>
-
-                <div class="bg-white dark:bg-[#141824] rounded-[12px] border border-[#E2E8F0] dark:border-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.03)] px-4 py-3.5 flex items-center gap-3">
-                    <div class="w-9 h-9 rounded-lg bg-[#F8FAFC] dark:bg-[#0f1320] border border-[#E2E8F0] dark:border-slate-700 text-slate-500 dark:text-slate-400 flex items-center justify-center shrink-0">
-                        <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />
-                        </svg>
-                    </div>
-                    <div class="min-w-0">
-                        <div class="text-xs text-slate-500 dark:text-slate-400">Expected Date</div>
-                        <div class="text-sm font-bold font-mono text-slate-900 dark:text-slate-50 tabular-nums">@expectedDate</div>
-                    </div>
-                </div>
-
-                <div class="bg-white dark:bg-[#141824] rounded-[12px] border border-[#E2E8F0] dark:border-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.03)] px-4 py-3.5 flex items-center gap-3">
-                    <div class="w-9 h-9 rounded-lg bg-[#F8FAFC] dark:bg-[#0f1320] border border-[#E2E8F0] dark:border-slate-700 text-slate-500 dark:text-slate-400 flex items-center justify-center shrink-0">
-                        <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
-                        </svg>
-                    </div>
-                    <div class="min-w-0">
-                        <div class="text-xs text-slate-500 dark:text-slate-400">Created Date</div>
-                        <div class="text-sm font-bold font-mono text-slate-900 dark:text-slate-50 tabular-nums">@createdDate</div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Tabs -->
-            <div class="flex items-center gap-6 border-b border-[#E2E8F0] dark:border-slate-800 text-xs font-medium overflow-x-auto" role="tablist">
-                @foreach (var tab in new[]
-                {
-                    ("overview", "Overview"),
-                    ("items", $"Ordered Items ({_item.Items.Count})"),
-                    ("receiving", $"Receiving History ({_linkedGrns.Count})"),
-                    ("audit", "Audit Log")
-                })
-                {
-                    var key = tab.Item1;
-                    var isTabActive = _activeTab == key;
-                    <button type="button"
-                            role="tab"
-                            aria-selected="@isTabActive"
-                            class="pb-3 border-b-2 whitespace-nowrap transition-colors cursor-pointer @(isTabActive ? "border-[#EA580C] text-[#C2410C] dark:text-orange-400 font-semibold" : "border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200")"
-                            @onclick="() => SelectDetailTab(key)">
-                        @tab.Item2
-                    </button>
-                }
-            </div>
-
-            <!-- Tab Content -->
-            @if (_activeTab == "overview")
+    <SimpleDetailShell PageTitle="@PageHeading"
+                       Subtitle="@PageSubtitle"
+                       SectionTitle="Purchase Order Information"
+                       IsLoading="@_loading"
+                       NotFound="@(_item is null)"
+                       NotFoundMessage="Purchase order not found."
+                       BackUrl="/inbound/purchase-orders"
+                       EditUrl="@($"/inbound/purchase-orders/{Id}/edit")"
+                       CanEdit="@(AuthSession.HasPermission("po:create") || AuthSession.HasPermission("po:approve"))"
+                       CanDelete="@AuthSession.HasPermission("po:cancel")"
+                       OnDeleteClick="OpenDeleteModal">
+        <BodyContent>
+            @if (_item is not null)
             {
-                <div class="space-y-5">
-                    <section class="bg-white dark:bg-[#141824] rounded-[14px] border border-[#E2E8F0] dark:border-slate-800 shadow-[0_1px_3px_rgba(15,23,42,0.04)] p-6">
-                        <h3 class="text-sm font-bold text-slate-900 dark:text-slate-50 mb-4">Purchase Order Information</h3>
-                        <dl class="grid grid-cols-1 md:grid-cols-2 gap-x-10 text-xs">
-                            <div class="grid grid-cols-12 gap-3 py-3 border-b border-slate-100 dark:border-slate-800/80">
-                                <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">Purchase Order #</dt>
-                                <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-mono font-semibold">@_item.PoNumber</dd>
-                            </div>
-                            <div class="grid grid-cols-12 gap-3 py-3 border-b border-slate-100 dark:border-slate-800/80">
-                                <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">Destination</dt>
-                                <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-medium">@whName</dd>
-                            </div>
-                            <div class="grid grid-cols-12 gap-3 py-3 border-b border-slate-100 dark:border-slate-800/80">
-                                <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">Supplier Name</dt>
-                                <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-medium">@supDisplay</dd>
-                            </div>
-                            <div class="grid grid-cols-12 gap-3 py-3 border-b border-slate-100 dark:border-slate-800/80">
-                                <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">Created Date</dt>
-                                <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-mono tabular-nums">@createdDate</dd>
-                            </div>
-                            <div class="grid grid-cols-12 gap-3 py-3 md:border-b-0 border-b border-slate-100 dark:border-slate-800/80">
-                                <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">Expected Delivery</dt>
-                                <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-mono tabular-nums">@expectedDate</dd>
-                            </div>
-                            <div class="grid grid-cols-12 gap-3 py-3 border-b border-slate-100 dark:border-slate-800/80">
-                                <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">Created By</dt>
-                                <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-medium">@_creatorDisplay</dd>
-                            </div>
-                            <div class="grid grid-cols-12 gap-3 py-3 items-center">
-                                <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">Order Status</dt>
-                                <dd class="col-span-7"><StatusBadge Label="@poStatusLabel" Tone="@poTone" /></dd>
-                            </div>
-                            <div class="grid grid-cols-12 gap-3 py-3 items-center">
-                                <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">Total Items / Lines</dt>
-                                <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-semibold tabular-nums">@($"{totalOrdered:#,##0.##} units ({_item.Items.Count} {(_item.Items.Count == 1 ? "line" : "lines")})")</dd>
-                            </div>
-                        </dl>
-                    </section>
-
-                    <section class="bg-white dark:bg-[#141824] rounded-[14px] border border-[#E2E8F0] dark:border-slate-800 shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
-                        <div class="px-6 py-3.5 border-b border-slate-100 dark:border-slate-800">
-                            <h3 class="text-sm font-bold text-slate-900 dark:text-slate-50">Ordered Items (@_item.Items.Count)</h3>
-                        </div>
-                        <div class="overflow-x-auto">
-                            <table class="sh-table">
-                                <thead>
-                                    <tr>
-                                        <th class="w-14">Sr.</th>
-                                        <th>Product</th>
-                                        <th>SKU</th>
-                                        <th class="text-right">Ordered</th>
-                                        <th class="text-right">Received</th>
-                                        <th class="text-right">Fulfillment</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @if (_item.Items.Count == 0)
-                                    {
-                                        <tr><td colspan="6" class="py-8 text-center text-xs text-slate-500 dark:text-slate-400">No items added to this purchase order.</td></tr>
-                                    }
-                                    else
-                                    {
-                                        @for (var idx = 0; idx < _item.Items.Count; idx++)
-                                        {
-                                            var line = _item.Items[idx];
-                                            var prod = MasterData.Products.FirstOrDefault(p => p.Id == line.ProductId);
-                                            var pct = line.OrderedQty > 0 ? Math.Clamp(Math.Round((double)(line.ReceivedQty * 100m / line.OrderedQty), 0), 0, 100) : 0;
-                                            <tr>
-                                                <td class="font-mono text-xs text-slate-500 tabular-nums">@(idx + 1)</td>
-                                                <td class="font-medium text-slate-900 dark:text-slate-100">@(prod?.Name ?? "Catalog Product")</td>
-                                                <td class="font-mono text-xs font-semibold text-[#C2410C] dark:text-orange-400">@(prod?.Sku ?? "—")</td>
-                                                <td class="text-right tabular-nums">@line.OrderedQty.ToString("#,##0.##")</td>
-                                                <td class="text-right tabular-nums font-semibold">@line.ReceivedQty.ToString("#,##0.##")</td>
-                                                <td class="text-right tabular-nums text-xs text-slate-600 dark:text-slate-300">@($"{pct:0}%")</td>
-                                            </tr>
-                                        }
-                                    }
-                                </tbody>
-                            </table>
-                        </div>
-                    </section>
-                </div>
-            }
-            else if (_activeTab == "items")
-            {
-                var allLines = _item.Items.ToList();
-                var safeItemPage = Math.Clamp(_itemPage, 1, Math.Max(1, (int)Math.Ceiling(allLines.Count / (double)PageSize)));
-                var pagedLines = allLines.Skip((safeItemPage - 1) * PageSize).Take(PageSize).ToList();
-
-                <section class="bg-white dark:bg-[#141824] rounded-[14px] border border-[#E2E8F0] dark:border-slate-800 shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
-                    <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800">
-                        <h3 class="text-sm font-bold text-slate-900 dark:text-slate-50">Ordered Items (@allLines.Count)</h3>
+                <dl class="grid grid-cols-1 md:grid-cols-2 gap-x-10 text-xs">
+                    <div class="grid grid-cols-12 gap-3 py-3 border-b border-slate-100 dark:border-slate-800/80">
+                        <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">PO Number</dt>
+                        <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-mono font-semibold">@_item.PoNumber</dd>
                     </div>
-                    <div class="overflow-x-auto">
+                    <div class="grid grid-cols-12 gap-3 py-3 border-b border-slate-100 dark:border-slate-800/80">
+                        <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">Supplier</dt>
+                        <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-semibold">@supDisplay</dd>
+                    </div>
+                    <div class="grid grid-cols-12 gap-3 py-3 border-b border-slate-100 dark:border-slate-800/80">
+                        <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">Warehouse</dt>
+                        <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-medium">@whName</dd>
+                    </div>
+                    <div class="grid grid-cols-12 gap-3 py-3 border-b border-slate-100 dark:border-slate-800/80">
+                        <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">Expected Date</dt>
+                        <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-mono tabular-nums">@expectedDate</dd>
+                    </div>
+                    <div class="grid grid-cols-12 gap-3 py-3 border-b border-slate-100 dark:border-slate-800/80">
+                        <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">Created Date</dt>
+                        <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-mono tabular-nums">@createdDate</dd>
+                    </div>
+                    <div class="grid grid-cols-12 gap-3 py-3 border-b border-slate-100 dark:border-slate-800/80">
+                        <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">Created By</dt>
+                        <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-medium">@_creatorDisplay</dd>
+                    </div>
+                    <div class="grid grid-cols-12 gap-3 py-3 md:border-b-0 border-b border-slate-100 dark:border-slate-800/80">
+                        <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">Items</dt>
+                        <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-semibold tabular-nums">@($"{totalOrdered:#,##0.##} units ({_item.Items.Count} {(_item.Items.Count == 1 ? "line" : "lines")})")</dd>
+                    </div>
+                    <div class="grid grid-cols-12 gap-3 py-3 items-center">
+                        <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">Status</dt>
+                        <dd class="col-span-7 inline-flex items-center gap-2 font-semibold text-slate-900 dark:text-slate-100">
+                            <span class="w-2 h-2 rounded-full @poDotColor" aria-hidden="true"></span>
+                            <span>@poStatusLabel</span>
+                        </dd>
+                    </div>
+                </dl>
+
+                <div class="mt-6 pt-5 border-t border-slate-100 dark:border-slate-800/80">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3">Ordered Items (@_item.Items.Count)</h3>
+                    <div class="rounded-lg border border-[#E2E8F0] dark:border-slate-800 overflow-x-auto">
                         <table class="sh-table">
                             <thead>
                                 <tr>
@@ -267,128 +86,38 @@
                                     <th>SKU</th>
                                     <th class="text-right">Ordered</th>
                                     <th class="text-right">Received</th>
-                                    <th class="text-right">Remaining</th>
-                                    <th>Status</th>
+                                    <th class="text-right">Fulfillment</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                @if (pagedLines.Count == 0)
+                                @if (_item.Items.Count == 0)
                                 {
-                                    <tr><td colspan="7" class="py-10 text-center text-xs text-slate-500">No items added to this purchase order.</td></tr>
+                                    <tr><td colspan="6" class="py-8 text-center text-xs text-slate-500 dark:text-slate-400">No items added to this purchase order.</td></tr>
                                 }
                                 else
                                 {
-                                    @for (var idx = 0; idx < pagedLines.Count; idx++)
+                                    @for (var idx = 0; idx < _item.Items.Count; idx++)
                                     {
-                                        var line = pagedLines[idx];
-                                        var sr = ((safeItemPage - 1) * PageSize) + idx + 1;
+                                        var line = _item.Items[idx];
                                         var prod = MasterData.Products.FirstOrDefault(p => p.Id == line.ProductId);
-                                        var remaining = Math.Max(0m, line.OrderedQty - line.ReceivedQty);
-                                        var lineStatus = line.ReceivedQty >= line.OrderedQty ? "Completed" : line.ReceivedQty > 0 ? "Partial" : "Pending";
+                                        var pct = line.OrderedQty > 0 ? Math.Clamp(Math.Round((double)(line.ReceivedQty * 100m / line.OrderedQty), 0), 0, 100) : 0;
                                         <tr>
-                                            <td class="font-mono text-xs text-slate-500 tabular-nums">@sr</td>
+                                            <td class="font-mono text-xs text-slate-500 tabular-nums">@(idx + 1)</td>
                                             <td class="font-medium text-slate-900 dark:text-slate-100">@(prod?.Name ?? "Catalog Product")</td>
                                             <td class="font-mono text-xs font-semibold text-[#C2410C] dark:text-orange-400">@(prod?.Sku ?? "—")</td>
                                             <td class="text-right tabular-nums">@line.OrderedQty.ToString("#,##0.##")</td>
                                             <td class="text-right tabular-nums font-semibold">@line.ReceivedQty.ToString("#,##0.##")</td>
-                                            <td class="text-right tabular-nums text-slate-500">@remaining.ToString("#,##0.##")</td>
-                                            <td><StatusBadge Label="@lineStatus" Tone="@(lineStatus == "Completed" ? "success" : lineStatus == "Partial" ? "warning" : "neutral")" /></td>
+                                            <td class="text-right tabular-nums text-xs text-slate-600 dark:text-slate-300">@($"{pct:0}%")</td>
                                         </tr>
                                     }
                                 }
                             </tbody>
                         </table>
                     </div>
-                    <PaginationBar CurrentPage="@safeItemPage" TotalCount="@allLines.Count" PageSize="@PageSize" OnPageChanged="p => _itemPage = p" />
-                </section>
+                </div>
             }
-            else if (_activeTab == "receiving")
-            {
-                var safeGrnPage = Math.Clamp(_grnPage, 1, Math.Max(1, (int)Math.Ceiling(_linkedGrns.Count / (double)PageSize)));
-                var pagedGrns = _linkedGrns.Skip((safeGrnPage - 1) * PageSize).Take(PageSize).ToList();
-
-                <section class="bg-white dark:bg-[#141824] rounded-[14px] border border-[#E2E8F0] dark:border-slate-800 shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
-                    <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
-                        <h3 class="text-sm font-bold text-slate-900 dark:text-slate-50">Receiving History (@_linkedGrns.Count)</h3>
-                        @if (AuthSession.HasPermission("grn:create"))
-                        {
-                            <button type="button"
-                                    class="px-3 py-1.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer"
-                                    @onclick='() => Nav.NavigateTo("/inbound/goods-receipts/create")'>
-                                + Record GRN
-                            </button>
-                        }
-                    </div>
-                    <div class="overflow-x-auto">
-                        <table class="sh-table">
-                            <thead>
-                                <tr>
-                                    <th class="w-14">Sr.</th>
-                                    <th>GRN Number</th>
-                                    <th>Warehouse</th>
-                                    <th>Received Date</th>
-                                    <th class="text-right">Lines</th>
-                                    <th>Status</th>
-                                    <th class="text-right">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @if (pagedGrns.Count == 0)
-                                {
-                                    <tr><td colspan="7" class="py-10 text-center text-xs text-slate-500">No goods receipts linked to this purchase order yet.</td></tr>
-                                }
-                                else
-                                {
-                                    @for (var idx = 0; idx < pagedGrns.Count; idx++)
-                                    {
-                                        var grn = pagedGrns[idx];
-                                        var sr = ((safeGrnPage - 1) * PageSize) + idx + 1;
-                                        var gWh = MasterData.Warehouses.FirstOrDefault(w => w.Id == grn.WarehouseId)?.Name ?? "—";
-                                        var gStatus = ((EnumGoodsReceiptStatus)grn.Status).ToString();
-                                        <tr>
-                                            <td class="font-mono text-xs text-slate-500 tabular-nums">@sr</td>
-                                            <td class="font-mono text-xs font-semibold text-[#C2410C] dark:text-orange-400">@grn.GrnNumber</td>
-                                            <td class="font-medium text-slate-900 dark:text-slate-100">@gWh</td>
-                                            <td class="font-mono text-xs text-slate-500 tabular-nums">@grn.ReceivedAt.ToLocalTime().ToString("yyyy-MM-dd")</td>
-                                            <td class="text-right tabular-nums">@grn.Items.Count</td>
-                                            <td><StatusBadge Label="@gStatus" /></td>
-                                            <td class="text-right whitespace-nowrap">
-                                                <RowActionButtons ShowView="true"
-                                                                  ShowEdit="false"
-                                                                  ShowDelete="false"
-                                                                  OnView='() => Nav.NavigateTo($"/inbound/goods-receipts/{grn.Id}")' />
-                                            </td>
-                                        </tr>
-                                    }
-                                }
-                            </tbody>
-                        </table>
-                    </div>
-                    <PaginationBar CurrentPage="@safeGrnPage" TotalCount="@_linkedGrns.Count" PageSize="@PageSize" OnPageChanged="p => _grnPage = p" />
-                </section>
-            }
-            else
-            {
-                <section class="bg-white dark:bg-[#141824] rounded-[14px] border border-[#E2E8F0] dark:border-slate-800 shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
-                    <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800">
-                        <h3 class="text-sm font-bold text-slate-900 dark:text-slate-50">Audit Log</h3>
-                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Stock movements linked to this purchase order and its goods receipts</p>
-                    </div>
-                    <MovementHistoryTabTable Movements="_movements"
-                                            Products="MasterData.Products"
-                                            CanViewLedger="@AuthSession.HasPermission("inventory:ledger")"
-                                            EmptyMessage="No stock movements recorded for this purchase order yet." />
-                </section>
-            }
-
-            <!-- Footer Bar -->
-            <DetailFooterBar FallbackUrl="/inbound/purchase-orders"
-                             EditUrl="@($"/inbound/purchase-orders/{Id}/edit")"
-                             CanEdit="@(AuthSession.HasPermission("po:create") || AuthSession.HasPermission("po:approve"))"
-                             CanDelete="@AuthSession.HasPermission("po:cancel")"
-                             OnDeleteClick="OpenDeleteModal" />
-        }
-    </div>
+        </BodyContent>
+    </SimpleDetailShell>
 }
 else
 {
@@ -504,8 +233,6 @@ else
                     OnConfirm="CancelPoAsync" />
 
 @code {
-    private const int PageSize = 5;
-
     [Parameter] public int Id { get; set; }
     private string Mode => Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].Trim('/').ToLowerInvariant() switch
     {
@@ -531,47 +258,33 @@ else
     private bool _deleteModalOpen;
     private string? _error;
     private string? _deleteError;
-    private string _activeTab = "overview";
-    private int _itemPage = 1;
-    private int _grnPage = 1;
     private string _creatorDisplay = "System Operator";
     private PurchaseOrderResponse? _item;
-    private IReadOnlyList<GoodsReceiptResponse> _linkedGrns = [];
-    private IReadOnlyList<StockMovementResponse> _movements = [];
     private PoEditModel _form = new();
 
     protected override async Task OnParametersSetAsync()
     {
         _error = null;
-        _activeTab = "overview";
-        _itemPage = 1;
-        _grnPage = 1;
         var masterTask = MasterData.IsLoaded ? Task.CompletedTask : MasterData.EnsureLoadedAsync();
         var poTask = WmsApi.GetPurchaseOrdersAsync(null);
-        var grnTask = WmsApi.GetGoodsReceiptsAsync(null);
         var usersTask = AuthSession.HasPermission("user:view")
             ? WmsApi.GetUsersAsync(1, 100)
             : null;
 
-        if (!masterTask.IsCompleted || !poTask.IsCompleted || !grnTask.IsCompleted)
+        if (!masterTask.IsCompleted || !poTask.IsCompleted)
         {
             _loading = true;
         }
 
         try
         {
-            var tasks = new List<Task> { masterTask, poTask, grnTask };
+            var tasks = new List<Task> { masterTask, poTask };
             if (usersTask is not null) tasks.Add(usersTask);
             await Task.WhenAll(tasks);
 
             _item = poTask.Result.Data?.Items.FirstOrDefault(p => p.Id == Id);
             if (_item is not null)
             {
-                _linkedGrns = grnTask.Result.Data?.Items
-                    .Where(g => g.PoId == Id)
-                    .OrderByDescending(g => g.ReceivedAt)
-                    .ToList() ?? [];
-
                 var firstLine = _item.Items.FirstOrDefault();
                 _form = new PoEditModel
                 {
@@ -591,34 +304,18 @@ else
                 var matched = usersTask is not null ? usersTask.Result.Data?.Items.FirstOrDefault(u => u.Id == _item.CreatedBy) : null;
                 if (matched is not null)
                     _creatorDisplay = string.IsNullOrWhiteSpace(matched.FullName) ? matched.Username : matched.FullName;
-
-                if (AuthSession.HasPermission("inventory:ledger"))
-                {
-                    _loading = false;
-                    var linkedGrnIds = _linkedGrns.Select(g => g.Id).ToHashSet();
-                    var movRes = await WmsApi.GetRecentMovementsAsync(_item.WarehouseId, 100);
-                    _movements = movRes.IsSuccess && movRes.Data is not null
-                        ? movRes.Data.Items.Where(m =>
-                            (m.ReferenceType.Contains("PO", StringComparison.OrdinalIgnoreCase) && m.ReferenceId == Id) ||
-                            (m.ReferenceType.Contains("GRN", StringComparison.OrdinalIgnoreCase) && linkedGrnIds.Contains(m.ReferenceId)))
-                            .ToList()
-                        : [];
-                }
-                else
-                {
-                    _movements = [];
-                }
             }
         }
         finally { _loading = false; }
     }
 
-    private void SelectDetailTab(string tab)
+    private static string GetPoDotColor(int status) => (EnumPurchaseOrderStatus)status switch
     {
-        _activeTab = tab;
-        _itemPage = 1;
-        _grnPage = 1;
-    }
+        EnumPurchaseOrderStatus.Approved or EnumPurchaseOrderStatus.Completed => "bg-emerald-500",
+        EnumPurchaseOrderStatus.Partial => "bg-amber-500",
+        EnumPurchaseOrderStatus.Cancelled => "bg-rose-500",
+        _ => "bg-slate-400"
+    };
 
     private static string GetPoTone(int status) => (EnumPurchaseOrderStatus)status switch
     {

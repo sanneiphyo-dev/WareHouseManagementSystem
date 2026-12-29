@@ -50,52 +50,58 @@
         var inStockPct = _rows.Count > 0 ? Math.Round((_rows.Count(r => r.Status == "In Stock") * 100.0) / _rows.Count, 1) : 100.0;
     }
     <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div class="bg-white dark:bg-[#141824] rounded-xl border border-slate-200/80 dark:border-slate-800/80 p-5 shadow-hairline">
-            <div class="flex items-center justify-between">
-                <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Total SKUs</span>
-                <div class="w-7 h-7 rounded-lg bg-orange-50 dark:bg-orange-500/15 text-[#EA580C] dark:text-orange-400 flex items-center justify-center">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 7.5l-9-5.25L3 7.5m18 0l-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" />
-                    </svg>
+        <div class="bg-white dark:bg-[#141824] rounded-[14px] border border-[#E2E8F0] dark:border-slate-800 px-5 py-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex items-center gap-4">
+            <div class="w-11 h-11 rounded-xl bg-[#FFF7ED] dark:bg-orange-500/15 border border-[#FED7AA] dark:border-orange-500/30 flex items-center justify-center shrink-0">
+                <svg class="w-6 h-6" aria-hidden="true" viewBox="0 0 24 24" fill="none">
+                    <polygon points="12,3 21,7.5 12,12 3,7.5" fill="#FDE68A" stroke="#EA580C" stroke-width="1.5" stroke-linejoin="round" />
+                    <polygon points="3,7.5 12,12 12,21 3,16.5" fill="#F59E0B" fill-opacity="0.45" stroke="#EA580C" stroke-width="1.5" stroke-linejoin="round" />
+                    <polygon points="21,7.5 12,12 12,21 21,16.5" fill="#EA580C" fill-opacity="0.28" stroke="#C2410C" stroke-width="1.5" stroke-linejoin="round" />
+                </svg>
+            </div>
+            <div class="min-w-0 flex-1">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-medium text-[#64748B] dark:text-slate-400">Total SKUs</span>
+                    <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#DCFCE7] dark:bg-emerald-500/15 text-[#15803D] dark:text-emerald-400 tabular-nums">@_rows.Count active rows</span>
                 </div>
+                <div class="mt-0.5 text-2xl font-bold tracking-tight tabular-nums text-[#0F172A] dark:text-slate-50">@_totalSkus.ToString("#,##0")</div>
+                <p class="mt-0.5 text-[11px] text-[#64748B] dark:text-slate-400 truncate">@_categories.Count Categories • @_warehouses.Count Warehouses</p>
             </div>
-            <div class="mt-2 text-2xl sm:text-[28px] font-bold tracking-tight tabular-nums text-slate-900 dark:text-slate-50">@_totalSkus.ToString("#,##0")</div>
-            <div class="mt-2">
-                <span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">@_rows.Count active rows</span>
-            </div>
-            <p class="mt-2.5 text-[11px] text-slate-400">@_categories.Count Categories • @_warehouses.Count Warehouses</p>
         </div>
 
-        <div class="bg-white dark:bg-[#141824] rounded-xl border border-slate-200/80 dark:border-slate-800/80 p-5 shadow-hairline">
-            <div class="flex items-center justify-between">
-                <span class="text-xs font-medium text-slate-500 dark:text-slate-400">In-Stock Units</span>
-                <div class="w-7 h-7 rounded-lg bg-orange-50 dark:bg-orange-500/15 text-[#EA580C] dark:text-orange-400 flex items-center justify-center">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 21h19.5m-18-18v18m10.5-18v18m6-13.5V21" />
-                    </svg>
+        <div class="bg-white dark:bg-[#141824] rounded-[14px] border border-[#E2E8F0] dark:border-slate-800 px-5 py-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex items-center gap-4">
+            <div class="w-11 h-11 rounded-xl bg-[#FFF7ED] dark:bg-orange-500/15 border border-[#FED7AA] dark:border-orange-500/30 flex items-center justify-center shrink-0">
+                <svg class="w-6 h-6 text-[#EA580C] dark:text-orange-400" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 20V7.5L12 3l9 4.5V20" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 20h18M7.5 20v-7.5h9V20" />
+                    <rect x="9.5" y="14.5" width="5" height="3.5" rx="0.5" fill="#F59E0B" fill-opacity="0.45" stroke="#EA580C" stroke-width="1.2" />
+                </svg>
+            </div>
+            <div class="min-w-0 flex-1">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-medium text-[#64748B] dark:text-slate-400">In-Stock Units</span>
+                    <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#DCFCE7] dark:bg-emerald-500/15 text-[#15803D] dark:text-emerald-400 tabular-nums">@inStockPct.ToString("0.0")% in stock</span>
                 </div>
+                <div class="mt-0.5 text-2xl font-bold tracking-tight tabular-nums text-[#0F172A] dark:text-slate-50">@totalOnHand.ToString("#,##0")</div>
+                <p class="mt-0.5 text-[11px] text-[#64748B] dark:text-slate-400 truncate">@totalAvail.ToString("#,##0") available • @totalReserved.ToString("#,##0") reserved</p>
             </div>
-            <div class="mt-2 text-2xl sm:text-[28px] font-bold tracking-tight tabular-nums text-slate-900 dark:text-slate-50">@totalOnHand.ToString("#,##0")</div>
-            <div class="mt-2">
-                <span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">@inStockPct.ToString("0.0")% in stock</span>
-            </div>
-            <p class="mt-2.5 text-[11px] text-slate-400">@totalAvail.ToString("#,##0") available • @totalReserved.ToString("#,##0") reserved</p>
         </div>
 
-        <div class="bg-white dark:bg-[#141824] rounded-xl border border-slate-200/80 dark:border-slate-800/80 p-5 shadow-hairline">
-            <div class="flex items-center justify-between">
-                <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Low / Out of Stock Alerts</span>
-                <div class="w-7 h-7 rounded-lg bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
-                    </svg>
+        <div class="bg-white dark:bg-[#141824] rounded-[14px] border border-[#E2E8F0] dark:border-slate-800 px-5 py-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex items-center gap-4">
+            <div class="w-11 h-11 rounded-xl bg-[#FFF7ED] dark:bg-amber-500/15 border border-[#FED7AA] dark:border-amber-500/30 flex items-center justify-center shrink-0">
+                <svg class="w-6 h-6" aria-hidden="true" viewBox="0 0 24 24" fill="none">
+                    <path d="M12 3.5L21.5 19.5H2.5L12 3.5Z" fill="#FEF3C7" stroke="#D97706" stroke-width="1.6" stroke-linejoin="round" />
+                    <path d="M12 9.5V14" stroke="#B45309" stroke-width="1.8" stroke-linecap="round" />
+                    <circle cx="12" cy="16.75" r="1" fill="#B45309" />
+                </svg>
+            </div>
+            <div class="min-w-0 flex-1">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-medium text-[#64748B] dark:text-slate-400">Low / Out of Stock</span>
+                    <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#FEF3C7] dark:bg-amber-500/15 text-[#B45309] dark:text-amber-300 tabular-nums">@lowCount Low • @outCount Out</span>
                 </div>
+                <div class="mt-0.5 text-2xl font-bold tracking-tight tabular-nums text-[#0F172A] dark:text-slate-50">@(lowCount + outCount)</div>
+                <p class="mt-0.5 text-[11px] text-[#64748B] dark:text-slate-400 truncate">Reorder threshold reached</p>
             </div>
-            <div class="mt-2 text-2xl sm:text-[28px] font-bold tracking-tight tabular-nums text-slate-900 dark:text-slate-50">@(lowCount + outCount)</div>
-            <div class="mt-2">
-                <span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/15 text-amber-600 dark:text-amber-400">⚠ @lowCount Low • @outCount Out of Stock</span>
-            </div>
-            <p class="mt-2.5 text-[11px] text-slate-400">Reorder threshold reached</p>
         </div>
     </section>
 

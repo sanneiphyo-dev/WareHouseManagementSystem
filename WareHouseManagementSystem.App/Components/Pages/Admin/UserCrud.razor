@@ -12,126 +12,135 @@
 
 <PageTitle>@PageHeading · KargoCore</PageTitle>
 
-<EntityCardShell PageTitle="@PageHeading"
-                 Subtitle="@PageSubtitle"
-                 IsLoading="@_loading"
-                 NotFound="@(_user is null)"
-                 NotFoundMessage="User not found."
-                 BackUrl="/admin/users"
-                 AvatarText="@GetInitials(_user?.FullName, _user?.Username)"
-                 EntityTitle="@(_user?.FullName ?? "")"
-                 EntitySubtitle="@($"@{(_user?.Username ?? "").Replace(" ", "")}")"
-                 StatusLabel="@(_user is not null ? (_user.IsActive ? "Active" : "Inactive") : null)">
-    <BodyContent>
-        @if (Mode == "detail" && _user is not null)
-        {
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <DetailInfoTile Label="Email Address" Value="@_user.Email" EmptyText="No email" Icon="mail" />
-                <DetailInfoTile Label="Assigned Role" Icon="shield">
-                    <ValueContent>
-                        <StatusBadge Label="@(string.IsNullOrWhiteSpace(_user.RoleName) ? "Unassigned" : _user.RoleName)"
-                                     Tone="@(string.IsNullOrWhiteSpace(_user.RoleName) ? "neutral" : "info")"
-                                     ShowDot="@(!string.IsNullOrWhiteSpace(_user.RoleName))" />
-                    </ValueContent>
-                </DetailInfoTile>
-                <DetailInfoTile Label="Warehouse" Value="@(string.IsNullOrWhiteSpace(_user.WarehouseName) ? "All Warehouses" : _user.WarehouseName)" Icon="warehouse" />
-                <DetailInfoTile Label="Created Date" Value="@_user.CreatedAt.ToString("yyyy-MM-dd")" Icon="calendar" />
-            </div>
-        }
-        else if (Mode == "edit" && _user is not null)
-        {
-            <EditForm id="user-edit-form" Model="_form" OnValidSubmit="SaveAsync" class="space-y-5">
-                <DataAnnotationsValidator />
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-[1.15rem]">
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Full Name <span class="text-[#E11D48]">*</span></label>
-                        <InputText @bind-Value="_form.FullName"
-                                   class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#EA580C] focus:ring-[3px] focus:ring-[#EA580C]/15 focus:outline-none" />
-                        <ValidationMessage For="() => _form.FullName" class="text-xs text-[#E11D48] mt-1" />
+@if (Mode == "detail")
+{
+    <SimpleDetailShell PageTitle="@PageHeading"
+                       Subtitle="@PageSubtitle"
+                       SectionTitle="User Information"
+                       IsLoading="@_loading"
+                       NotFound="@(_user is null)"
+                       NotFoundMessage="User not found."
+                       BackUrl="/admin/users"
+                       EditUrl="@($"/admin/users/{Id}/edit")"
+                       CanEdit="@(!IsSelf && (AuthSession.HasPermission("user:edit") || AuthSession.HasPermission("user:assign-role")))"
+                       CanDelete="@(!IsSelf && AuthSession.HasPermission("user:edit"))"
+                       OnDeleteClick="OpenDeleteModal">
+        <BodyContent>
+            @if (_user is not null)
+            {
+                <dl class="grid grid-cols-1 md:grid-cols-2 gap-x-10 text-xs">
+                    <div class="grid grid-cols-12 gap-3 py-3 border-b border-slate-100 dark:border-slate-800/80">
+                        <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">Member Name</dt>
+                        <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-semibold">@_user.FullName</dd>
                     </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Username</label>
-                        <input disabled value="@($"@{_user.Username.Replace(" ", "")}")"
-                               class="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900/60 text-sm font-mono text-slate-500 cursor-not-allowed" />
+                    <div class="grid grid-cols-12 gap-3 py-3 border-b border-slate-100 dark:border-slate-800/80">
+                        <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">Username</dt>
+                        <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-mono">@($"@{_user.Username.Replace(" ", "")}")</dd>
                     </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Email Address</label>
-                        <InputText type="email" @bind-Value="_form.Email"
-                                   class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#EA580C] focus:ring-[3px] focus:ring-[#EA580C]/15 focus:outline-none" />
-                        <ValidationMessage For="() => _form.Email" class="text-xs text-[#E11D48] mt-1" />
+                    <div class="grid grid-cols-12 gap-3 py-3 border-b border-slate-100 dark:border-slate-800/80">
+                        <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">Email</dt>
+                        <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-medium break-all">@(string.IsNullOrWhiteSpace(_user.Email) ? "No email" : _user.Email)</dd>
                     </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Assigned Role</label>
-                        <select @bind="_form.RoleIdStr"
-                                class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#EA580C] focus:ring-[3px] focus:ring-[#EA580C]/15 focus:outline-none">
-                            <option value="">-- Unassigned --</option>
-                            @foreach (var r in MasterData.Roles)
-                            {
-                                <option value="@r.Id">@r.Name</option>
-                            }
-                        </select>
+                    <div class="grid grid-cols-12 gap-3 py-3 border-b border-slate-100 dark:border-slate-800/80">
+                        <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">Role</dt>
+                        <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-medium">@(string.IsNullOrWhiteSpace(_user.RoleName) ? "Unassigned" : _user.RoleName)</dd>
                     </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Warehouse</label>
-                        <select @bind="_form.WarehouseIdStr"
-                                class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#EA580C] focus:ring-[3px] focus:ring-[#EA580C]/15 focus:outline-none">
-                            <option value="">-- All Warehouses --</option>
-                            @foreach (var w in MasterData.Warehouses)
-                            {
-                                <option value="@w.Id">@w.Code - @w.Name</option>
-                            }
-                        </select>
+                    <div class="grid grid-cols-12 gap-3 py-3 md:border-b-0 border-b border-slate-100 dark:border-slate-800/80">
+                        <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">Warehouse</dt>
+                        <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-medium">@(string.IsNullOrWhiteSpace(_user.WarehouseName) ? "All Warehouses" : _user.WarehouseName)</dd>
                     </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Account Status</label>
-                        <div class="flex items-center justify-between px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0f1320]">
-                            <span class="text-sm font-medium text-slate-700 dark:text-slate-200">@(_form.IsActive ? "Active" : "Inactive")</span>
-                            <input id="usr-active" type="checkbox" @bind="_form.IsActive" class="w-4 h-4 rounded border-slate-300 text-[#EA580C] focus:ring-[#EA580C] cursor-pointer" />
+                    <div class="grid grid-cols-12 gap-3 py-3 border-b border-slate-100 dark:border-slate-800/80 items-center">
+                        <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">Status</dt>
+                        <dd class="col-span-7 inline-flex items-center gap-2 font-semibold text-slate-900 dark:text-slate-100">
+                            <span class="w-2 h-2 rounded-full @(_user.IsActive ? "bg-emerald-500" : "bg-slate-400")" aria-hidden="true"></span>
+                            <span>@(_user.IsActive ? "Active" : "Inactive")</span>
+                        </dd>
+                    </div>
+                    <div class="grid grid-cols-12 gap-3 py-3">
+                        <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">Created Date</dt>
+                        <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-mono tabular-nums">@_user.CreatedAt.ToString("yyyy-MM-dd")</dd>
+                    </div>
+                </dl>
+            }
+        </BodyContent>
+    </SimpleDetailShell>
+}
+else
+{
+    <EntityCardShell PageTitle="@PageHeading"
+                     Subtitle="@PageSubtitle"
+                     IsLoading="@_loading"
+                     NotFound="@(_user is null)"
+                     NotFoundMessage="User not found."
+                     BackUrl="/admin/users"
+                     AvatarText="@GetInitials(_user?.FullName, _user?.Username)"
+                     EntityTitle="@(_user?.FullName ?? "")"
+                     EntitySubtitle="@($"@{(_user?.Username ?? "").Replace(" ", "")}")"
+                     StatusLabel="@(_user is not null ? (_user.IsActive ? "Active" : "Inactive") : null)">
+        <BodyContent>
+            @if (_user is not null)
+            {
+                <EditForm id="user-edit-form" Model="_form" OnValidSubmit="SaveAsync" class="space-y-5">
+                    <DataAnnotationsValidator />
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-[1.15rem]">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Full Name <span class="text-[#E11D48]">*</span></label>
+                            <InputText @bind-Value="_form.FullName"
+                                       class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#EA580C] focus:ring-[3px] focus:ring-[#EA580C]/15 focus:outline-none" />
+                            <ValidationMessage For="() => _form.FullName" class="text-xs text-[#E11D48] mt-1" />
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Username</label>
+                            <input disabled value="@($"@{_user.Username.Replace(" ", "")}")"
+                                   class="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900/60 text-sm font-mono text-slate-500 cursor-not-allowed" />
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Email Address</label>
+                            <InputText type="email" @bind-Value="_form.Email"
+                                       class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#EA580C] focus:ring-[3px] focus:ring-[#EA580C]/15 focus:outline-none" />
+                            <ValidationMessage For="() => _form.Email" class="text-xs text-[#E11D48] mt-1" />
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Assigned Role</label>
+                            <select @bind="_form.RoleIdStr"
+                                    class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#EA580C] focus:ring-[3px] focus:ring-[#EA580C]/15 focus:outline-none">
+                                <option value="">-- Unassigned --</option>
+                                @foreach (var r in MasterData.Roles)
+                                {
+                                    <option value="@r.Id">@r.Name</option>
+                                }
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Warehouse</label>
+                            <select @bind="_form.WarehouseIdStr"
+                                    class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#EA580C] focus:ring-[3px] focus:ring-[#EA580C]/15 focus:outline-none">
+                                <option value="">-- All Warehouses --</option>
+                                @foreach (var w in MasterData.Warehouses)
+                                {
+                                    <option value="@w.Id">@w.Code - @w.Name</option>
+                                }
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Account Status</label>
+                            <div class="flex items-center justify-between px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0f1320]">
+                                <span class="text-sm font-medium text-slate-700 dark:text-slate-200">@(_form.IsActive ? "Active" : "Inactive")</span>
+                                <input id="usr-active" type="checkbox" @bind="_form.IsActive" class="w-4 h-4 rounded border-slate-300 text-[#EA580C] focus:ring-[#EA580C] cursor-pointer" />
+                            </div>
                         </div>
                     </div>
-                </div>
-                @if (!string.IsNullOrWhiteSpace(_error))
-                {
-                    <div class="p-3 rounded-lg bg-[#FFE4E6] dark:bg-rose-500/10 text-xs font-medium text-[#BE123C] dark:text-rose-400">@_error</div>
-                }
-            </EditForm>
-        }
-    </BodyContent>
-
-    <FooterLeft>
-        <BackButton FallbackUrl="/admin/users" />
-    </FooterLeft>
-
-    <FooterRight>
-        @if (Mode == "detail")
-        {
-            @if (!IsSelf)
-            {
-                @if (AuthSession.HasPermission("user:edit") || AuthSession.HasPermission("user:assign-role"))
-                {
-                    <button type="button" @onclick='() => Nav.NavigateTo($"/admin/users/{Id}/edit")'
-                            class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
-                        </svg>
-                        <span>Edit</span>
-                    </button>
-                }
-                @if (AuthSession.HasPermission("user:edit"))
-                {
-                    <button type="button"
-                            class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
-                            @onclick="OpenDeleteModal">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
-                        </svg>
-                        <span>Delete</span>
-                    </button>
-                }
+                    @if (!string.IsNullOrWhiteSpace(_error))
+                    {
+                        <div class="p-3 rounded-lg bg-[#FFE4E6] dark:bg-rose-500/10 text-xs font-medium text-[#BE123C] dark:text-rose-400">@_error</div>
+                    }
+                </EditForm>
             }
-        }
-        else if (Mode == "edit")
-        {
+        </BodyContent>
+        <FooterLeft>
+            <BackButton FallbackUrl="/admin/users" />
+        </FooterLeft>
+        <FooterRight>
             @if (!IsSelf && AuthSession.HasPermission("user:edit"))
             {
                 <button type="button"
@@ -154,9 +163,9 @@
                 }
                 <span>@(_busy ? "Saving..." : "Save Changes")</span>
             </button>
-        }
-    </FooterRight>
-</EntityCardShell>
+        </FooterRight>
+    </EntityCardShell>
+}
 
 <ConfirmDeleteModal IsOpen="@_deleteModalOpen"
                     Title="Delete User"

@@ -2,7 +2,6 @@
 @page "/categories/{Id:int}/edit"
 @implements IDisposable
 @using System.ComponentModel.DataAnnotations
-@using WarehouseManagementSystem.Api.Features.Inventory
 @using WarehouseManagementSystem.Api.Features.MasterData
 @using WareHouseManagementSystem.App.Services
 @inject WmsApiClient WmsApi
@@ -15,374 +14,63 @@
 
 @if (Mode == "detail")
 {
-    <div class="space-y-5 max-w-[1040px]">
-        <div>
-            <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50">@PageHeading</h1>
-            <p class="text-[13px] text-slate-500 dark:text-slate-400 mt-1">@PageSubtitle</p>
-        </div>
+    var parentCat = _item?.ParentId is int pid
+        ? MasterData.Categories.FirstOrDefault(c => c.Id == pid)
+        : null;
+    var assignedProducts = MasterData.Products
+        .Where(p => p.CategoryId == Id)
+        .OrderBy(p => p.Sku)
+        .ToList();
+    var subcategories = MasterData.Categories
+        .Where(c => c.ParentId == Id)
+        .OrderBy(c => c.Name)
+        .ToList();
+    var hierarchyPath = _item is not null ? GetHierarchyPath(_item) : string.Empty;
+    var levelLabel = _item is not null ? GetHierarchyLevelLabel(_item) : string.Empty;
 
-        @if (_loading)
-        {
-            <div class="space-y-5 animate-pulse">
-                <div class="bg-white dark:bg-[#141824] rounded-[14px] border border-[#E2E8F0] dark:border-slate-800 h-28"></div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                    @for (var i = 0; i < 4; i++)
-                    {
-                        <div class="bg-white dark:bg-[#141824] rounded-[12px] border border-[#E2E8F0] dark:border-slate-800 h-20"></div>
-                    }
-                </div>
-                <div class="bg-white dark:bg-[#141824] rounded-[14px] border border-[#E2E8F0] dark:border-slate-800 h-56"></div>
-            </div>
-        }
-        else if (_item is null)
-        {
-            <div class="bg-white dark:bg-[#141824] rounded-[14px] border border-[#E2E8F0] dark:border-slate-800 p-10 text-center space-y-3">
-                <p class="text-sm font-medium text-slate-600 dark:text-slate-300">Category not found.</p>
-                <BackButton FallbackUrl="/categories" />
-            </div>
-        }
-        else
-        {
-            var parentCat = _item.ParentId.HasValue
-                ? MasterData.Categories.FirstOrDefault(c => c.Id == _item.ParentId.Value)
-                : null;
-            var assignedProducts = MasterData.Products
-                .Where(p => p.CategoryId == Id)
-                .OrderBy(p => p.Sku)
-                .ToList();
-            var subcategories = MasterData.Categories
-                .Where(c => c.ParentId == Id)
-                .OrderBy(c => c.Name)
-                .ToList();
-            var hierarchyPath = GetHierarchyPath(_item);
-            var levelLabel = GetHierarchyLevelLabel(_item);
-            var activeProductCount = assignedProducts.Count(p => p.IsActive);
-
-            <!-- Hero Card -->
-            <DetailHeroBanner AvatarText="CT"
-                              Title="@_item.Name"
-                              StatusLabel="Active">
-                <SubtitleContent>
-                    <span class="inline-flex items-center gap-1.5">
-                        <svg class="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6z" />
-                        </svg>
-                        <span>Hierarchy Path: <strong class="font-semibold text-slate-800 dark:text-slate-200">@hierarchyPath</strong></span>
-                    </span>
-                </SubtitleContent>
-                <RightContent>
-                    <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F8FAFC] dark:bg-[#0f1320] border border-[#E2E8F0] dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 tabular-nums">
-                        <svg class="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="m21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" />
-                        </svg>
-                        <span>@($"{assignedProducts.Count} {(assignedProducts.Count == 1 ? "Product" : "Products")} Assigned")</span>
-                    </span>
-                    <span class="px-3 py-1.5 rounded-lg bg-[#F8FAFC] dark:bg-[#0f1320] border border-[#E2E8F0] dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200">
-                        @(parentCat is null ? "Top-Level Category" : "Subcategory")
-                    </span>
-                </RightContent>
-            </DetailHeroBanner>
-
-            <!-- 4 KPI Cards -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div class="bg-white dark:bg-[#141824] rounded-[12px] border border-[#E2E8F0] dark:border-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.03)] px-4 py-3.5 flex items-center gap-3">
-                    <div class="w-9 h-9 rounded-lg bg-[#F8FAFC] dark:bg-[#0f1320] border border-[#E2E8F0] dark:border-slate-700 text-slate-500 dark:text-slate-400 flex items-center justify-center shrink-0">
-                        <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12.75V12A2.25 2.25 0 014.5 9.75h15A2.25 2.25 0 0121.75 12v.75m-8.69-6.44l-2.12-2.12a1.5 1.5 0 00-1.061-.44H4.5A2.25 2.25 0 002.25 6v12a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9a2.25 2.25 0 00-2.25-2.25h-5.379a1.5 1.5 0 01-1.06-.44z" />
-                        </svg>
-                    </div>
-                    <div class="min-w-0">
-                        <div class="text-xs text-slate-500 dark:text-slate-400">Parent Category</div>
-                        @if (parentCat is not null)
-                        {
-                            <button type="button"
-                                    class="text-sm font-bold text-slate-900 dark:text-slate-50 hover:text-[#EA580C] truncate text-left cursor-pointer"
-                                    @onclick='() => Nav.NavigateTo($"/categories/{parentCat.Id}")'>
-                                @parentCat.Name
-                            </button>
-                        }
-                        else
-                        {
-                            <div class="text-sm font-bold text-slate-900 dark:text-slate-50 truncate">Root (Top Level)</div>
-                        }
-                    </div>
-                </div>
-
-                <div class="bg-white dark:bg-[#141824] rounded-[12px] border border-[#E2E8F0] dark:border-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.03)] px-4 py-3.5 flex items-center gap-3">
-                    <div class="w-9 h-9 rounded-lg bg-[#F8FAFC] dark:bg-[#0f1320] border border-[#E2E8F0] dark:border-slate-700 text-slate-500 dark:text-slate-400 flex items-center justify-center shrink-0">
-                        <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="m21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" />
-                        </svg>
-                    </div>
-                    <div class="min-w-0">
-                        <div class="text-xs text-slate-500 dark:text-slate-400">Assigned Products</div>
-                        <div class="text-sm font-bold text-slate-900 dark:text-slate-50 tabular-nums">@($"{assignedProducts.Count} {(assignedProducts.Count == 1 ? "SKU" : "SKUs")}")</div>
-                    </div>
-                </div>
-
-                <div class="bg-white dark:bg-[#141824] rounded-[12px] border border-[#E2E8F0] dark:border-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.03)] px-4 py-3.5 flex items-center gap-3">
-                    <div class="w-9 h-9 rounded-lg bg-[#F8FAFC] dark:bg-[#0f1320] border border-[#E2E8F0] dark:border-slate-700 text-slate-500 dark:text-slate-400 flex items-center justify-center shrink-0">
-                        <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M6.429 9.75L2.25 12l4.179 2.25m0-4.5l5.571 3 5.571-3m-11.142 0L2.25 7.5 12 2.25l9.75 5.25-4.179 2.25m0 0L21.75 12l-4.179 2.25m0 0l4.179 2.25L12 21.75 2.25 16.5l4.179-2.25m11.142 0l-5.571 3-5.571-3" />
-                        </svg>
-                    </div>
-                    <div class="min-w-0">
-                        <div class="text-xs text-slate-500 dark:text-slate-400">Subcategories</div>
-                        <div class="text-sm font-bold text-slate-900 dark:text-slate-50 tabular-nums">@($"{subcategories.Count} {(subcategories.Count == 1 ? "Subcategory" : "Subcategories")}")</div>
-                    </div>
-                </div>
-
-                <div class="bg-white dark:bg-[#141824] rounded-[12px] border border-[#E2E8F0] dark:border-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.03)] px-4 py-3.5 flex items-center gap-3">
-                    <div class="w-9 h-9 rounded-full bg-[#DCFCE7] dark:bg-emerald-500/15 text-[#15803D] dark:text-emerald-400 flex items-center justify-center shrink-0">
-                        <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                        </svg>
-                    </div>
-                    <div class="min-w-0">
-                        <div class="text-xs text-slate-500 dark:text-slate-400">Category Status</div>
-                        <div class="text-sm font-bold text-slate-900 dark:text-slate-50 tabular-nums">@($"{activeProductCount} Active SKUs")</div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Navigation Tabs -->
-            <div class="flex items-center gap-6 border-b border-[#E2E8F0] dark:border-slate-800 text-xs font-medium overflow-x-auto" role="tablist">
-                @foreach (var tab in new[]
-                {
-                    ("overview", "Overview"),
-                    ("products", $"Assigned Products ({assignedProducts.Count})"),
-                    ("subcategories", $"Subcategories ({subcategories.Count})"),
-                    ("activity", "Activity Log")
-                })
-                {
-                    var key = tab.Item1;
-                    var isTabActive = _activeTab == key;
-                    <button type="button"
-                            role="tab"
-                            aria-selected="@isTabActive"
-                            class="pb-3 border-b-2 whitespace-nowrap transition-colors cursor-pointer @(isTabActive ? "border-[#EA580C] text-[#C2410C] dark:text-orange-400 font-semibold" : "border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200")"
-                            @onclick="() => SelectDetailTab(key)">
-                        @tab.Item2
-                    </button>
-                }
-            </div>
-
-            <!-- Tab Content -->
-            @if (_activeTab == "overview")
+    <SimpleDetailShell PageTitle="@PageHeading"
+                       Subtitle="@PageSubtitle"
+                       SectionTitle="Category Information"
+                       IsLoading="@_loading"
+                       NotFound="@(_item is null)"
+                       NotFoundMessage="Category not found."
+                       BackUrl="/categories"
+                       EditUrl="@($"/categories/{Id}/edit")"
+                       CanEdit="@AuthSession.HasPermission("product:manage")"
+                       CanDelete="@AuthSession.HasPermission("product:manage")"
+                       OnDeleteClick="OpenDeleteModal">
+        <BodyContent>
+            @if (_item is not null)
             {
-                <section class="bg-white dark:bg-[#141824] rounded-[14px] border border-[#E2E8F0] dark:border-slate-800 shadow-[0_1px_3px_rgba(15,23,42,0.04)] p-6">
-                    <h3 class="text-sm font-bold text-slate-900 dark:text-slate-50 mb-4">Category Information</h3>
-                    <dl class="grid grid-cols-1 md:grid-cols-2 gap-x-10 text-xs">
-                        <div class="grid grid-cols-12 gap-3 py-3 border-b border-slate-100 dark:border-slate-800/80 items-center">
-                            <dt class="col-span-5 flex items-center gap-2 text-slate-500 dark:text-slate-400 font-medium">
-                                <svg class="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z" />
-                                </svg>
-                                <span>Category Name</span>
-                            </dt>
-                            <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-semibold">@_item.Name</dd>
-                        </div>
-
-                        <div class="grid grid-cols-12 gap-3 py-3 border-b border-slate-100 dark:border-slate-800/80 items-center">
-                            <dt class="col-span-5 flex items-center gap-2 text-slate-500 dark:text-slate-400 font-medium">
-                                <svg class="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M6.429 9.75L2.25 12l4.179 2.25m0-4.5l5.571 3 5.571-3m-11.142 0L2.25 7.5 12 2.25l9.75 5.25-4.179 2.25m0 0L21.75 12l-4.179 2.25m0 0l4.179 2.25L12 21.75 2.25 16.5l4.179-2.25m11.142 0l-5.571 3-5.571-3" />
-                                </svg>
-                                <span>Hierarchy Level</span>
-                            </dt>
-                            <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-medium">@levelLabel</dd>
-                        </div>
-
-                        <div class="grid grid-cols-12 gap-3 py-3 border-b border-slate-100 dark:border-slate-800/80 items-center">
-                            <dt class="col-span-5 flex items-center gap-2 text-slate-500 dark:text-slate-400 font-medium">
-                                <svg class="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12.75V12A2.25 2.25 0 014.5 9.75h15A2.25 2.25 0 0121.75 12v.75m-8.69-6.44l-2.12-2.12a1.5 1.5 0 00-1.061-.44H4.5A2.25 2.25 0 002.25 6v12a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9a2.25 2.25 0 00-2.25-2.25h-5.379a1.5 1.5 0 01-1.06-.44z" />
-                                </svg>
-                                <span>Parent Category</span>
-                            </dt>
-                            <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-medium">@(parentCat?.Name ?? "Root (Top Level)")</dd>
-                        </div>
-
-                        <div class="grid grid-cols-12 gap-3 py-3 border-b border-slate-100 dark:border-slate-800/80 items-center">
-                            <dt class="col-span-5 flex items-center gap-2 text-slate-500 dark:text-slate-400 font-medium">
-                                <svg class="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="m21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" />
-                                </svg>
-                                <span>Assigned Products</span>
-                            </dt>
-                            <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-semibold tabular-nums">@($"{assignedProducts.Count} {(assignedProducts.Count == 1 ? "SKU" : "SKUs")}")</dd>
-                        </div>
-
-                        <div class="grid grid-cols-12 gap-3 py-3 md:border-b-0 border-b border-slate-100 dark:border-slate-800/80 items-center">
-                            <dt class="col-span-5 flex items-center gap-2 text-slate-500 dark:text-slate-400 font-medium">
-                                <svg class="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25H12" />
-                                </svg>
-                                <span>Hierarchy Path</span>
-                            </dt>
-                            <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-medium">@hierarchyPath</dd>
-                        </div>
-
-                        <div class="grid grid-cols-12 gap-3 py-3 items-center">
-                            <dt class="col-span-5 flex items-center gap-2 text-slate-500 dark:text-slate-400 font-medium">
-                                <svg class="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                </svg>
-                                <span>Subcategories</span>
-                            </dt>
-                            <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-medium tabular-nums">@($"{subcategories.Count} child {(subcategories.Count == 1 ? "category" : "categories")}")</dd>
-                        </div>
-                    </dl>
-                </section>
+                <dl class="grid grid-cols-1 md:grid-cols-2 gap-x-10 text-xs">
+                    <div class="grid grid-cols-12 gap-3 py-3 border-b border-slate-100 dark:border-slate-800/80">
+                        <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">Category Name</dt>
+                        <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-semibold">@_item.Name</dd>
+                    </div>
+                    <div class="grid grid-cols-12 gap-3 py-3 border-b border-slate-100 dark:border-slate-800/80">
+                        <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">Parent Category</dt>
+                        <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-medium">@(parentCat?.Name ?? "Root (Top Level)")</dd>
+                    </div>
+                    <div class="grid grid-cols-12 gap-3 py-3 border-b border-slate-100 dark:border-slate-800/80">
+                        <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">Hierarchy Level</dt>
+                        <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-medium">@levelLabel</dd>
+                    </div>
+                    <div class="grid grid-cols-12 gap-3 py-3 border-b border-slate-100 dark:border-slate-800/80">
+                        <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">Hierarchy Path</dt>
+                        <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-medium">@hierarchyPath</dd>
+                    </div>
+                    <div class="grid grid-cols-12 gap-3 py-3 md:border-b-0 border-b border-slate-100 dark:border-slate-800/80">
+                        <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">Assigned Products</dt>
+                        <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-semibold tabular-nums">@($"{assignedProducts.Count} {(assignedProducts.Count == 1 ? "SKU" : "SKUs")}")</dd>
+                    </div>
+                    <div class="grid grid-cols-12 gap-3 py-3">
+                        <dt class="col-span-5 text-slate-500 dark:text-slate-400 font-medium">Subcategories</dt>
+                        <dd class="col-span-7 text-slate-900 dark:text-slate-100 font-medium tabular-nums">@($"{subcategories.Count} child {(subcategories.Count == 1 ? "category" : "categories")}")</dd>
+                    </div>
+                </dl>
             }
-            else if (_activeTab == "products")
-            {
-                var safeProdPage = Math.Clamp(_prodPage, 1, Math.Max(1, (int)Math.Ceiling(assignedProducts.Count / (double)PageSize)));
-                var pagedProducts = assignedProducts.Skip((safeProdPage - 1) * PageSize).Take(PageSize).ToList();
-
-                <section class="bg-white dark:bg-[#141824] rounded-[14px] border border-[#E2E8F0] dark:border-slate-800 shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
-                    <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
-                        <h3 class="text-sm font-bold text-slate-900 dark:text-slate-50">Assigned Products (@assignedProducts.Count)</h3>
-                        @if (AuthSession.HasPermission("product:manage"))
-                        {
-                            <button type="button"
-                                    class="px-3 py-1.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer"
-                                    @onclick='() => Nav.NavigateTo("/products/create")'>
-                                + Add Product
-                            </button>
-                        }
-                    </div>
-                    <div class="overflow-x-auto">
-                        <table class="sh-table">
-                            <thead>
-                                <tr>
-                                    <th class="w-14">Sr.</th>
-                                    <th>SKU</th>
-                                    <th>Product Name</th>
-                                    <th>Base UOM</th>
-                                    <th>Tracking</th>
-                                    <th class="text-right">Reorder</th>
-                                    <th>Status</th>
-                                    <th class="text-right">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @if (pagedProducts.Count == 0)
-                                {
-                                    <tr><td colspan="8" class="py-10 text-center text-xs text-slate-500">No products assigned to this category yet.</td></tr>
-                                }
-                                else
-                                {
-                                    @for (var idx = 0; idx < pagedProducts.Count; idx++)
-                                    {
-                                        var p = pagedProducts[idx];
-                                        var sr = ((safeProdPage - 1) * PageSize) + idx + 1;
-                                        var uomCode = MasterData.Uoms.FirstOrDefault(u => u.Id == p.BaseUomId)?.Code ?? "—";
-                                        <tr>
-                                            <td class="font-mono text-xs text-slate-500 tabular-nums">@sr</td>
-                                            <td class="font-mono text-xs font-semibold text-[#C2410C] dark:text-orange-400">@p.Sku</td>
-                                            <td class="font-medium text-slate-900 dark:text-slate-100">@p.Name</td>
-                                            <td class="font-mono text-xs">@uomCode</td>
-                                            <td><StatusBadge Label="@p.TrackingType" Tone="info" ShowDot="false" /></td>
-                                            <td class="text-right tabular-nums">@p.ReorderLevel.ToString("#,##0")</td>
-                                            <td><StatusBadge Label="@(p.IsActive ? "Active" : "Inactive")" /></td>
-                                            <td class="text-right whitespace-nowrap">
-                                                <RowActionButtons ShowView="true"
-                                                                  ShowEdit="@AuthSession.HasPermission("product:manage")"
-                                                                  ShowDelete="false"
-                                                                  OnView='() => Nav.NavigateTo($"/products/{p.Id}")'
-                                                                  OnEdit='() => Nav.NavigateTo($"/products/{p.Id}/edit")' />
-                                            </td>
-                                        </tr>
-                                    }
-                                }
-                            </tbody>
-                        </table>
-                    </div>
-                    <PaginationBar CurrentPage="@safeProdPage" TotalCount="@assignedProducts.Count" PageSize="@PageSize" OnPageChanged="p => _prodPage = p" />
-                </section>
-            }
-            else if (_activeTab == "subcategories")
-            {
-                var safeSubPage = Math.Clamp(_subPage, 1, Math.Max(1, (int)Math.Ceiling(subcategories.Count / (double)PageSize)));
-                var pagedSubs = subcategories.Skip((safeSubPage - 1) * PageSize).Take(PageSize).ToList();
-
-                <section class="bg-white dark:bg-[#141824] rounded-[14px] border border-[#E2E8F0] dark:border-slate-800 shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
-                    <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
-                        <h3 class="text-sm font-bold text-slate-900 dark:text-slate-50">Subcategories (@subcategories.Count)</h3>
-                        @if (AuthSession.HasPermission("product:manage"))
-                        {
-                            <button type="button"
-                                    class="px-3 py-1.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer"
-                                    @onclick='() => Nav.NavigateTo("/categories/create")'>
-                                + Add Category
-                            </button>
-                        }
-                    </div>
-                    <div class="overflow-x-auto">
-                        <table class="sh-table">
-                            <thead>
-                                <tr>
-                                    <th class="w-14">Sr.</th>
-                                    <th>Category Name</th>
-                                    <th class="text-right">Assigned Products</th>
-                                    <th class="text-right">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @if (pagedSubs.Count == 0)
-                                {
-                                    <tr><td colspan="4" class="py-10 text-center text-xs text-slate-500">No subcategories created under @_item.Name yet.</td></tr>
-                                }
-                                else
-                                {
-                                    @for (var idx = 0; idx < pagedSubs.Count; idx++)
-                                    {
-                                        var sc = pagedSubs[idx];
-                                        var sr = ((safeSubPage - 1) * PageSize) + idx + 1;
-                                        var scProdCount = MasterData.Products.Count(p => p.CategoryId == sc.Id);
-                                        <tr>
-                                            <td class="font-mono text-xs text-slate-500 tabular-nums">@sr</td>
-                                            <td class="font-medium text-slate-900 dark:text-slate-100">@sc.Name</td>
-                                            <td class="text-right tabular-nums">@scProdCount</td>
-                                            <td class="text-right whitespace-nowrap">
-                                                <RowActionButtons ShowView="true"
-                                                                  ShowEdit="@AuthSession.HasPermission("product:manage")"
-                                                                  ShowDelete="false"
-                                                                  OnView='() => Nav.NavigateTo($"/categories/{sc.Id}")'
-                                                                  OnEdit='() => Nav.NavigateTo($"/categories/{sc.Id}/edit")' />
-                                            </td>
-                                        </tr>
-                                    }
-                                }
-                            </tbody>
-                        </table>
-                    </div>
-                    <PaginationBar CurrentPage="@safeSubPage" TotalCount="@subcategories.Count" PageSize="@PageSize" OnPageChanged="p => _subPage = p" />
-                </section>
-            }
-            else
-            {
-                <section class="bg-white dark:bg-[#141824] rounded-[14px] border border-[#E2E8F0] dark:border-slate-800 shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
-                    <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800">
-                        <h3 class="text-sm font-bold text-slate-900 dark:text-slate-50">Category Activity Log</h3>
-                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Recent stock movements for products in @_item.Name</p>
-                    </div>
-                    <MovementHistoryTabTable Movements="_movements"
-                                            Products="MasterData.Products"
-                                            CanViewLedger="@AuthSession.HasPermission("inventory:ledger")"
-                                            EmptyMessage="No stock movements recorded for products in this category yet." />
-                </section>
-            }
-
-            <!-- Footer Bar -->
-            <DetailFooterBar FallbackUrl="/categories"
-                             EditUrl="@($"/categories/{Id}/edit")"
-                             CanEdit="@AuthSession.HasPermission("product:manage")"
-                             CanDelete="@AuthSession.HasPermission("product:manage")"
-                             OnDeleteClick="OpenDeleteModal" />
-        }
-    </div>
+        </BodyContent>
+    </SimpleDetailShell>
 }
 else
 {
@@ -492,8 +180,6 @@ else
                     OnConfirm="DeleteAsync" />
 
 @code {
-    private const int PageSize = 5;
-
     [Parameter] public int Id { get; set; }
     private string Mode => Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].Trim('/').ToLowerInvariant() switch
     {
@@ -520,11 +206,7 @@ else
     private bool _showQuickParent;
     private bool _addingParent;
     private string _quickParentName = string.Empty;
-    private string _activeTab = "overview";
-    private int _prodPage = 1;
-    private int _subPage = 1;
     private CategoryResponse? _item;
-    private IReadOnlyList<StockMovementResponse> _movements = [];
     private CategoryFormModel _form = new();
 
     private async Task AddQuickParentAsync()
@@ -558,22 +240,14 @@ else
     protected override async Task OnParametersSetAsync()
     {
         _error = null;
-        _activeTab = "overview";
-        _prodPage = 1;
-        _subPage = 1;
-        var masterTask = MasterData.IsLoaded ? Task.CompletedTask : MasterData.EnsureLoadedAsync();
-        var movTask = AuthSession.HasPermission("inventory:ledger")
-            ? WmsApi.GetRecentMovementsAsync(null, 100)
-            : null;
-
-        if (!masterTask.IsCompleted)
+        if (!MasterData.IsLoaded)
         {
             _loading = true;
+            await MasterData.EnsureLoadedAsync();
         }
 
         try
         {
-            await (movTask is null ? masterTask : Task.WhenAll(masterTask, movTask));
             _item = MasterData.Categories.FirstOrDefault(c => c.Id == Id);
             if (_item is not null)
             {
@@ -582,33 +256,9 @@ else
                     Name = _item.Name,
                     ParentIdStr = _item.ParentId?.ToString() ?? "0"
                 };
-
-                var catProductIds = MasterData.Products
-                    .Where(p => p.CategoryId == Id)
-                    .Select(p => p.Id)
-                    .ToHashSet();
-
-                if (movTask is not null && catProductIds.Count > 0)
-                {
-                    var movRes = await movTask;
-                    _movements = movRes.IsSuccess && movRes.Data is not null
-                        ? movRes.Data.Items.Where(m => catProductIds.Contains(m.ProductId)).ToList()
-                        : [];
-                }
-                else
-                {
-                    _movements = [];
-                }
             }
         }
         finally { _loading = false; }
-    }
-
-    private void SelectDetailTab(string tab)
-    {
-        _activeTab = tab;
-        _prodPage = 1;
-        _subPage = 1;
     }
 
     private string GetHierarchyPath(CategoryResponse cat)
