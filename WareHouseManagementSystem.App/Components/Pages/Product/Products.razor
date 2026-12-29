@@ -28,7 +28,7 @@
         </button>
     </div>
 
-    <section class="bg-white dark:bg-[#141824] rounded-xl border border-slate-200/80 dark:border-slate-800/80 shadow-hairline overflow-hidden">
+    <section class="bg-white dark:bg-[#141824] rounded-xl border border-slate-200/80 dark:border-slate-800/80 shadow-hairline">
         <div class="p-4 border-b border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-2.5">
             <div class="flex flex-wrap items-center gap-2 flex-1">
                 <input type="text"
@@ -37,16 +37,12 @@
                        value="@_search"
                        @oninput="OnSearchInput" />
 
-                <select aria-label="Filter by category"
-                        class="px-3 py-1.5 rounded-lg bg-white dark:bg-[#0f1320] border border-slate-200 dark:border-slate-700/80 text-xs font-medium text-slate-700 dark:text-slate-200"
-                        value="@_categoryFilter"
-                        @onchange="OnCategoryChanged">
-                    <option value="0">Category: All</option>
-                    @foreach (var c in _categories)
-                    {
-                        <option value="@c.Id">@c.Name</option>
-                    }
-                </select>
+                <KargoSelect TValue="int"
+                             Compact="true"
+                             Value="@_categoryFilter"
+                             ValueChanged="OnCategoryFilterChanged"
+                             AriaLabel="Filter by category"
+                             Options="@(_categories.Select(c => new SelectOptionItem<int>(c.Id, c.Name)).Prepend(new SelectOptionItem<int>(0, "Category: All")))" />
             </div>
             <span class="text-xs text-slate-500 dark:text-slate-400 tabular-nums">@FilteredProducts.Count SKUs</span>
         </div>
@@ -223,9 +219,9 @@
         _page = 1;
     }
 
-    private void OnCategoryChanged(ChangeEventArgs e)
+    private void OnCategoryFilterChanged(int categoryId)
     {
-        _categoryFilter = int.TryParse(e.Value?.ToString(), out var c) ? c : 0;
+        _categoryFilter = categoryId;
         _page = 1;
     }
 

@@ -28,18 +28,18 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2.5">
-            <div class="relative">
-                <svg class="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />
-                </svg>
-                <select aria-label="Select date range"
-                        class="pl-8 pr-7 py-1.5 rounded-lg bg-white dark:bg-[#141824] border border-slate-200 dark:border-slate-700/80 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
-                        @bind="_rangeFilter"
-                        @bind:after="RebuildSeries">
-                    <option value="30D">Last 30 Days</option>
-                    <option value="7D">Last 7 Days</option>
-                </select>
-            </div>
+            <KargoSelect Compact="true"
+                         @bind-Value="_rangeFilter"
+                         @bind-Value:after="RebuildSeries"
+                         EmptyValue="@("30D")"
+                         AriaLabel="Select date range"
+                         Options="@DateRangeOptions">
+                <PrefixContent>
+                    <svg class="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />
+                    </svg>
+                </PrefixContent>
+            </KargoSelect>
         </div>
     </div>
 
@@ -652,6 +652,12 @@
         if (diff.TotalHours < 24) return $"{(int)diff.TotalHours}h ago";
         return $"{(int)diff.TotalDays}d ago";
     }
+
+    private static readonly SelectOptionItem<string>[] DateRangeOptions =
+    [
+        new("30D", "Last 30 Days"),
+        new("7D", "Last 7 Days")
+    ];
 
     public void Dispose() => SidebarState.OnChange -= HandleSidebarChanged;
 

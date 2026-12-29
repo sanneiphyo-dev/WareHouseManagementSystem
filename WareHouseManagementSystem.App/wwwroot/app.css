@@ -70,6 +70,10 @@ input:focus-visible {
     outline-offset: 2px;
 }
 
+.kc-select-trigger:focus-visible {
+    outline: none;
+}
+
 .sh-input,
 .sh-select {
     width: 100%;

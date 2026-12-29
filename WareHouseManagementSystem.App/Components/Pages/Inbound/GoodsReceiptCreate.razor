@@ -28,25 +28,21 @@
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Warehouse <span class="text-[#E11D48]">*</span></label>
-                    <select value="@_form.WarehouseId" @onchange="OnWarehouseChanged"
-                            class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#EA580C] focus:ring-[3px] focus:ring-[#EA580C]/15 focus:outline-none">
-                        <option value="0">-- Select Warehouse --</option>
-                        @foreach (var w in MasterData.Warehouses)
-                        {
-                            <option value="@w.Id">@w.Code - @w.Name</option>
-                        }
-                    </select>
+                    <KargoSelect @bind-Value="_form.WarehouseId"
+                                 @bind-Value:after="ResetDestinationBin"
+                                 EmptyValue="0"
+                                 AriaLabel="Warehouse"
+                                 Options="@(MasterData.Warehouses.Select(w => new SelectOptionItem<int>(w.Id, $"{w.Code} · {w.Name}")))" />
+                    <ValidationMessage For="() => _form.WarehouseId" class="text-xs text-[#E11D48] mt-1" />
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">PO Ref</label>
-                    <select @bind="_form.PoIdStr"
-                            class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#EA580C] focus:ring-[3px] focus:ring-[#EA580C]/15 focus:outline-none">
-                        <option value="">-- Select PO (Optional) --</option>
-                        @foreach (var po in _approvedPos)
-                        {
-                            <option value="@po.Id">@po.PoNumber</option>
-                        }
-                    </select>
+                    <KargoSelect @bind-Value="_form.PoIdStr"
+                                 EmptyValue="@("")"
+                                 AllowClear="true"
+                                 AriaLabel="PO Ref"
+                                 EmptyListText="No approved purchase orders"
+                                 Options="@(_approvedPos.Select(po => new SelectOptionItem<string>(po.Id.ToString(), po.PoNumber)))" />
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Received Date</label>
@@ -55,26 +51,19 @@
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Lines (Product) <span class="text-[#E11D48]">*</span></label>
-                    <InputSelect @bind-Value="_form.ProductId"
-                                 class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#EA580C] focus:ring-[3px] focus:ring-[#EA580C]/15 focus:outline-none">
-                        <option value="0">-- Select Product --</option>
-                        @foreach (var p in MasterData.Products)
-                        {
-                            <option value="@p.Id">@p.Sku - @p.Name</option>
-                        }
-                    </InputSelect>
+                    <KargoSelect @bind-Value="_form.ProductId"
+                                 EmptyValue="0"
+                                 AriaLabel="Product"
+                                 Options="@(MasterData.Products.Select(p => new SelectOptionItem<int>(p.Id, $"{p.Sku} · {p.Name}")))" />
                     <ValidationMessage For="() => _form.ProductId" class="text-xs text-[#E11D48] mt-1" />
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Destination Bin <span class="text-[#E11D48]">*</span></label>
-                    <InputSelect @bind-Value="_form.DestinationLocationId"
-                                 class="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#0f1320] text-sm text-slate-900 dark:text-slate-100 focus:border-[#EA580C] focus:ring-[3px] focus:ring-[#EA580C]/15 focus:outline-none">
-                        <option value="0">-- Select Bin --</option>
-                        @foreach (var loc in MasterData.LocationsByWarehouse.GetValueOrDefault(_form.WarehouseId) ?? [])
-                        {
-                            <option value="@loc.Id">@loc.Code</option>
-                        }
-                    </InputSelect>
+                    <KargoSelect @bind-Value="_form.DestinationLocationId"
+                                 EmptyValue="0"
+                                 AriaLabel="Destination Bin"
+                                 EmptyListText="@(_form.WarehouseId > 0 ? "No bins in selected warehouse" : "Select a warehouse first")"
+                                 Options="@((MasterData.LocationsByWarehouse.GetValueOrDefault(_form.WarehouseId) ?? []).Select(loc => new SelectOptionItem<int>(loc.Id, loc.Code)))" />
                     <ValidationMessage For="() => _form.DestinationLocationId" class="text-xs text-[#E11D48] mt-1" />
                 </div>
                 <div>
@@ -124,13 +113,9 @@
         if (poRes.IsSuccess && poRes.Data is not null) _approvedPos = poRes.Data.Items;
     }
 
-    private void OnWarehouseChanged(ChangeEventArgs e)
+    private void ResetDestinationBin()
     {
-        if (int.TryParse(e.Value?.ToString(), out var wid))
-        {
-            _form.WarehouseId = wid;
-            _form.DestinationLocationId = 0;
-        }
+        _form.DestinationLocationId = 0;
     }
 
     private async Task CreateAsync()
@@ -171,6 +156,7 @@
 
     private sealed class GrnCreateModel
     {
+        [Range(1, int.MaxValue, ErrorMessage = "Select a warehouse.")]
         public int WarehouseId { get; set; }
         public string PoIdStr { get; set; } = string.Empty;
         [Range(1, int.MaxValue, ErrorMessage = "Select a destination bin.")]

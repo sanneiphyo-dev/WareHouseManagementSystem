@@ -43,16 +43,14 @@
         @if (!IsCollapsedEffective)
         {
             <div class="px-3 pt-3 pb-1">
-                <select aria-label="Select active warehouse"
-                        class="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-[#0b0e17] border border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 focus-visible:ring-2 focus-visible:ring-orange-500/30"
-                        value="@(SidebarState.SelectedWarehouseId?.ToString() ?? "")"
-                        @onchange="OnWarehouseChanged">
-                    <option value="">All Warehouses (@_warehouses.Count)</option>
-                    @foreach (var wh in _warehouses)
-                    {
-                        <option value="@wh.Id">@wh.Name (@wh.Code)</option>
-                    }
-                </select>
+                <KargoSelect TValue="string"
+                             Compact="true"
+                             FullWidth="true"
+                             UseWhiteBg="false"
+                             Value="@(SidebarState.SelectedWarehouseId?.ToString() ?? "")"
+                             ValueChanged="OnWarehouseFilterChanged"
+                             AriaLabel="Select active warehouse"
+                             Options="@(_warehouses.Select(wh => new SelectOptionItem<string>(wh.Id.ToString(), $"{wh.Name} ({wh.Code})")).Prepend(new SelectOptionItem<string>("", $"All Warehouses ({_warehouses.Count})")))" />
             </div>
         }
 
@@ -332,9 +330,9 @@
         return $"w-full flex items-center gap-2.5 {layout} rounded-lg text-[13px] font-medium transition-colors {tone}";
     }
 
-    private void OnWarehouseChanged(ChangeEventArgs e)
+    private void OnWarehouseFilterChanged(string val)
     {
-        int? id = int.TryParse(e.Value?.ToString(), out var parsed) ? parsed : null;
+        int? id = int.TryParse(val, out var parsed) ? parsed : null;
         SidebarState.SetSelectedWarehouse(id);
     }
 

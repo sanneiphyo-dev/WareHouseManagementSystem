@@ -53,35 +53,26 @@
                        @bind:after="() => _page = 1" />
             </div>
 
-            <select class="px-3 py-1.5 rounded-lg bg-white dark:bg-[#0f1320] border border-slate-200 dark:border-slate-700/80 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
-                    @bind="_selectedWarehouseId"
-                    @bind:after="() => _page = 1">
-                <option value="0">Warehouse: All Warehouses</option>
-                @foreach (var wh in _warehouses)
-                {
-                    <option value="@wh.Id">Warehouse: @wh.Name</option>
-                }
-            </select>
+            <KargoSelect Compact="true"
+                         @bind-Value="_selectedWarehouseId"
+                         @bind-Value:after="OnFilterChangedResetPage"
+                         EmptyValue="0"
+                         AriaLabel="Filter by warehouse"
+                         Options="@(_warehouses.Select(wh => new SelectOptionItem<int>(wh.Id, $"Warehouse: {wh.Name}")).Prepend(new SelectOptionItem<int>(0, "Warehouse: All Warehouses")))" />
 
-            <select class="px-3 py-1.5 rounded-lg bg-white dark:bg-[#0f1320] border border-slate-200 dark:border-slate-700/80 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
-                    @bind="_zoneTypeFilter"
-                    @bind:after="() => _page = 1">
-                <option value="">Zone Type: All Types</option>
-                <option value="STORAGE">Bulk / Storage</option>
-                <option value="COLD">Cold Storage</option>
-                <option value="RECEIVING">Receiving</option>
-                <option value="SHIPPING">Shipping</option>
-                <option value="QUARANTINE">Quarantine</option>
-            </select>
+            <KargoSelect Compact="true"
+                         @bind-Value="_zoneTypeFilter"
+                         @bind-Value:after="OnFilterChangedResetPage"
+                         EmptyValue="@("")"
+                         AriaLabel="Filter by zone type"
+                         Options="@ZoneTypeFilterOptions" />
 
-            <select class="px-3 py-1.5 rounded-lg bg-white dark:bg-[#0f1320] border border-slate-200 dark:border-slate-700/80 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
-                    @bind="_statusFilter"
-                    @bind:after="() => _page = 1">
-                <option value="">Status: All Statuses</option>
-                <option value="Active">Active</option>
-                <option value="Near Capacity">Near Capacity</option>
-                <option value="Full">Full</option>
-            </select>
+            <KargoSelect Compact="true"
+                         @bind-Value="_statusFilter"
+                         @bind-Value:after="OnFilterChangedResetPage"
+                         EmptyValue="@("")"
+                         AriaLabel="Filter by status"
+                         Options="@ZoneStatusFilterOptions" />
 
             <button type="button"
                     class="px-3 py-1.5 rounded-lg bg-white dark:bg-[#0f1320] border border-slate-200 dark:border-slate-700/80 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
@@ -257,6 +248,26 @@
             .ToDictionary(g => g.Key, g => g.Count());
         _loading = false;
     }
+
+    private static readonly SelectOptionItem<string>[] ZoneTypeFilterOptions =
+    [
+        new("", "Zone Type: All Types"),
+        new("STORAGE", "Bulk / Storage"),
+        new("COLD", "Cold Storage"),
+        new("RECEIVING", "Receiving"),
+        new("SHIPPING", "Shipping"),
+        new("QUARANTINE", "Quarantine")
+    ];
+
+    private static readonly SelectOptionItem<string>[] ZoneStatusFilterOptions =
+    [
+        new("", "Status: All Statuses"),
+        new("Active", "Active"),
+        new("Near Capacity", "Near Capacity"),
+        new("Full", "Full")
+    ];
+
+    private void OnFilterChangedResetPage() => _page = 1;
 
     private void ClearFilters()
     {

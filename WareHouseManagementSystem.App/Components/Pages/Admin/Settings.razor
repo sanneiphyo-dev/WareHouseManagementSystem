@@ -50,19 +50,17 @@
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Default Capacity Unit</label>
-                    <select class="sh-select" @bind="_capacityUnit">
-                        <option value="Cubic Meters">Cubic Meters (m³)</option>
-                        <option value="Pallets">Pallets</option>
-                        <option value="Units">Units</option>
-                    </select>
+                    <KargoSelect @bind-Value="_capacityUnit"
+                                 EmptyValue="@("Cubic Meters")"
+                                 AriaLabel="Default Capacity Unit"
+                                 Options="@CapacityUnitOptions" />
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Timezone</label>
-                    <select class="sh-select" @bind="_timezone">
-                        <option value="Asia/Yangon">Asia/Yangon (UTC+06:30)</option>
-                        <option value="Asia/Singapore">Asia/Singapore (UTC+08:00)</option>
-                        <option value="UTC">UTC</option>
-                    </select>
+                    <KargoSelect @bind-Value="_timezone"
+                                 EmptyValue="@("Asia/Yangon")"
+                                 AriaLabel="Timezone"
+                                 Options="@TimezoneOptions" />
                 </div>
             </div>
             <div class="mt-5 flex justify-end">
@@ -269,6 +267,20 @@
 </div>
 
 @code {
+    private static readonly SelectOptionItem<string>[] CapacityUnitOptions =
+    [
+        new("Cubic Meters", "Cubic Meters (m³)"),
+        new("Pallets", "Pallets"),
+        new("Units", "Units")
+    ];
+
+    private static readonly SelectOptionItem<string>[] TimezoneOptions =
+    [
+        new("Asia/Yangon", "Asia/Yangon (UTC+06:30)"),
+        new("Asia/Singapore", "Asia/Singapore (UTC+08:00)"),
+        new("UTC", "UTC")
+    ];
+
     private string _tab = "health";
     private string _orgName = "KargoCore Enterprise";
     private string _capacityUnit = "Cubic Meters";

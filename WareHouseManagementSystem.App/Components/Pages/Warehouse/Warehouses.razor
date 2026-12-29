@@ -59,35 +59,27 @@
                     </div>
 
                     <div class="flex flex-wrap items-center gap-2">
-                        <select aria-label="Filter by region"
-                                class="px-3 py-1.5 rounded-lg bg-white dark:bg-[#0f1320] border border-slate-200 dark:border-slate-700/80 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
-                                @bind="_regionFilter">
-                            <option value="">Region: All</option>
-                            <option value="Yangon">Region: Yangon</option>
-                            <option value="Mandalay">Region: Mandalay</option>
-                            <option value="Bago">Region: Bago</option>
-                            <option value="Naypyidaw">Region: Naypyidaw</option>
-                        </select>
+                        <KargoSelect Compact="true"
+                                     @bind-Value="_regionFilter"
+                                     EmptyValue="@("")"
+                                     AriaLabel="Filter by region"
+                                     Options="@RegionFilterOptions" />
 
-                        <select aria-label="Filter by status"
-                                class="px-3 py-1.5 rounded-lg bg-white dark:bg-[#0f1320] border border-slate-200 dark:border-slate-700/80 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
-                                @bind="_statusFilter">
-                            <option value="">Status: All</option>
-                            <option value="active">Status: Active</option>
-                            <option value="inactive">Status: Inactive</option>
-                        </select>
+                        <KargoSelect Compact="true"
+                                     @bind-Value="_statusFilter"
+                                     EmptyValue="@("")"
+                                     AriaLabel="Filter by status"
+                                     Options="@StatusFilterOptions" />
                     </div>
                 </div>
 
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div class="flex items-center gap-2">
-                        <select aria-label="Sort warehouses"
-                                class="px-3 py-1.5 rounded-lg bg-white dark:bg-[#0f1320] border border-slate-200 dark:border-slate-700/80 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
-                                @bind="_sortBy">
-                            <option value="code">Code</option>
-                            <option value="name">Warehouse Name</option>
-                            <option value="capacity">Capacity</option>
-                        </select>
+                        <KargoSelect Compact="true"
+                                     @bind-Value="_sortBy"
+                                     EmptyValue="@("code")"
+                                     AriaLabel="Sort warehouses"
+                                     Options="@SortOptions" />
                         <button type="button"
                                 class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-[#0f1320] border border-slate-200 dark:border-slate-700/80 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
                                 @onclick="ResetFilters">
@@ -214,6 +206,29 @@
                     OnConfirm="ConfirmDeleteAsync" />
 
 @code {
+    private static readonly SelectOptionItem<string>[] RegionFilterOptions =
+    [
+        new("", "Region: All"),
+        new("Yangon", "Region: Yangon"),
+        new("Mandalay", "Region: Mandalay"),
+        new("Bago", "Region: Bago"),
+        new("Naypyidaw", "Region: Naypyidaw")
+    ];
+
+    private static readonly SelectOptionItem<string>[] StatusFilterOptions =
+    [
+        new("", "Status: All"),
+        new("active", "Status: Active"),
+        new("inactive", "Status: Inactive")
+    ];
+
+    private static readonly SelectOptionItem<string>[] SortOptions =
+    [
+        new("code", "Code"),
+        new("name", "Warehouse Name"),
+        new("capacity", "Capacity")
+    ];
+
     private const int PageSize = 5;
     private int _page = 1;
     private bool _loading = true;

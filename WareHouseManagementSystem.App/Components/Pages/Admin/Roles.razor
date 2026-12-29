@@ -31,7 +31,7 @@
     </div>
 
     <!-- System Roles Table Card -->
-    <section class="bg-white dark:bg-[#141824] rounded-xl border border-slate-200/80 dark:border-slate-800/80 shadow-hairline overflow-hidden">
+    <section class="bg-white dark:bg-[#141824] rounded-xl border border-slate-200/80 dark:border-slate-800/80 shadow-hairline">
         <div class="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-2.5">
                 <h2 class="text-[15px] font-bold text-slate-900 dark:text-slate-50">System Roles</h2>
@@ -52,14 +52,13 @@
                            @oninput="OnSearchInput" />
                 </div>
 
-                <select aria-label="Filter by permissions"
-                        class="px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-[#0b0e17] border border-slate-200 dark:border-slate-700/80 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
-                        value="@_permissionFilter"
-                        @onchange="OnPermissionFilterChanged">
-                    <option value="all">Permissions: All</option>
-                    <option value="full">Permissions: Full Access</option>
-                    <option value="limited">Permissions: Limited</option>
-                </select>
+                <KargoSelect TValue="string"
+                             Compact="true"
+                             UseWhiteBg="false"
+                             Value="@_permissionFilter"
+                             ValueChanged="OnPermissionFilterSelected"
+                             AriaLabel="Filter by permissions"
+                             Options="@PermissionFilterOptions" />
             </div>
         </div>
 
@@ -212,9 +211,16 @@
         _page = 1;
     }
 
-    private void OnPermissionFilterChanged(ChangeEventArgs e)
+    private static readonly SelectOptionItem<string>[] PermissionFilterOptions =
+    [
+        new("all", "Permissions: All"),
+        new("full", "Permissions: Full Access"),
+        new("limited", "Permissions: Limited")
+    ];
+
+    private void OnPermissionFilterSelected(string value)
     {
-        _permissionFilter = e.Value?.ToString() ?? "all";
+        _permissionFilter = value;
         _page = 1;
     }
 

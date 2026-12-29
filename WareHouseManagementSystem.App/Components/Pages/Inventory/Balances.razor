@@ -105,7 +105,7 @@
         </div>
     </section>
 
-    <section class="bg-white dark:bg-[#141824] rounded-xl border border-slate-200/80 dark:border-slate-800/80 shadow-hairline overflow-hidden">
+    <section class="bg-white dark:bg-[#141824] rounded-xl border border-slate-200/80 dark:border-slate-800/80 shadow-hairline">
         <div class="p-4 border-b border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-2.5">
             <div class="flex flex-wrap items-center gap-2 flex-1">
                 <div class="relative min-w-[220px] flex-1 max-w-xs">
@@ -119,31 +119,25 @@
                            @bind:after="() => _page = 1" />
                 </div>
 
-                <select class="px-3 py-1.5 rounded-lg bg-white dark:bg-[#0f1320] border border-slate-200 dark:border-slate-700/80 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
-                        @bind="_statusFilter"
-                        @bind:after="() => _page = 1">
-                    <option value="">Status: All</option>
-                    <option value="In Stock">Status: In Stock</option>
-                    <option value="Low Stock">Status: Low Stock</option>
-                    <option value="Out of Stock">Status: Out of Stock</option>
-                </select>
+                <KargoSelect Compact="true"
+                             @bind-Value="_statusFilter"
+                             @bind-Value:after="OnFilterChangedResetPage"
+                             EmptyValue="@("")"
+                             AriaLabel="Filter stock status"
+                             Options="@StockStatusFilterOptions" />
 
-                <select class="px-3 py-1.5 rounded-lg bg-white dark:bg-[#0f1320] border border-slate-200 dark:border-slate-700/80 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
-                        @bind="_categoryFilter"
-                        @bind:after="() => _page = 1">
-                    <option value="">Category: All</option>
-                    @foreach (var cat in _categories)
-                    {
-                        <option value="@cat.Name">Category: @cat.Name</option>
-                    }
-                </select>
+                <KargoSelect Compact="true"
+                             @bind-Value="_categoryFilter"
+                             @bind-Value:after="OnFilterChangedResetPage"
+                             EmptyValue="@("")"
+                             AriaLabel="Filter by category"
+                             Options="@(_categories.Select(cat => new SelectOptionItem<string>(cat.Name, $"Category: {cat.Name}")).Prepend(new SelectOptionItem<string>("", "Category: All")))" />
 
-                <select class="px-3 py-1.5 rounded-lg bg-white dark:bg-[#0f1320] border border-slate-200 dark:border-slate-700/80 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
-                        @bind="_sortBy">
-                    <option value="sku">Sort: SKU Code</option>
-                    <option value="qty">Sort: Qty On Hand</option>
-                    <option value="name">Sort: Product Name</option>
-                </select>
+                <KargoSelect Compact="true"
+                             @bind-Value="_sortBy"
+                             EmptyValue="@("sku")"
+                             AriaLabel="Sort inventory"
+                             Options="@InventorySortOptions" />
             </div>
 
             <span class="text-xs text-slate-500 dark:text-slate-400 tabular-nums">Showing @FilteredRows.Count records</span>
@@ -290,6 +284,23 @@
         }
         finally { _deleting = false; }
     }
+    private static readonly SelectOptionItem<string>[] StockStatusFilterOptions =
+    [
+        new("", "Status: All"),
+        new("In Stock", "Status: In Stock"),
+        new("Low Stock", "Status: Low Stock"),
+        new("Out of Stock", "Status: Out of Stock")
+    ];
+
+    private static readonly SelectOptionItem<string>[] InventorySortOptions =
+    [
+        new("sku", "Sort: SKU Code"),
+        new("qty", "Sort: Qty On Hand"),
+        new("name", "Sort: Product Name")
+    ];
+
+    private void OnFilterChangedResetPage() => _page = 1;
+
     private int _totalSkus;
     private string _search = string.Empty;
     private string _statusFilter = string.Empty;
